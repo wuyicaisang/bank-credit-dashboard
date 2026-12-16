@@ -1,0 +1,2878 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>银行对公信贷团队业务进度指挥系统 · 一户多事移动版</title>
+<meta name="theme-color" content="#040b16">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="信贷指挥舱">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<style>
+  :root {
+    --bg-body: #040b16;
+    --bg-grid: rgba(56, 189, 248, 0.045);
+    --bg-panel: rgba(9, 20, 40, 0.9);
+    --bg-card: rgba(13, 29, 58, 0.9);
+    --bg-card-hover: rgba(20, 44, 84, 0.95);
+    --bg-input: #061124;
+    --border: rgba(56, 189, 248, 0.22);
+    --border-strong: rgba(56, 189, 248, 0.58);
+    --corner-glow: #38bdf8;
+    --text-primary: #e8f4ff;
+    --text-secondary: #8fb4d9;
+    --text-muted: #5d7ea3;
+    --accent: #38bdf8;
+    --accent-soft: rgba(56, 189, 248, 0.16);
+    --gold: #f59e0b;
+    --gold-soft: rgba(245, 158, 11, 0.16);
+    --danger: #ff4d6d;
+    --danger-soft: rgba(255, 77, 109, 0.16);
+    --success: #10b981;
+    --success-soft: rgba(16, 185, 129, 0.16);
+    --purple: #a78bfa;
+    --purple-soft: rgba(167, 139, 250, 0.16);
+    --cyan: #22d3ee;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    --radius: 8px;
+    --radius-sm: 6px;
+  }
+
+  [data-theme="light"] {
+    --bg-body: #eef4fa;
+    --bg-grid: rgba(2, 132, 199, 0.05);
+    --bg-panel: #ffffff;
+    --bg-card: #f8fbff;
+    --bg-card-hover: #edf5ff;
+    --bg-input: #f1f6fc;
+    --border: rgba(2, 132, 199, 0.2);
+    --border-strong: rgba(2, 132, 199, 0.55);
+    --corner-glow: #0284c7;
+    --text-primary: #0b1b30;
+    --text-secondary: #435b78;
+    --text-muted: #6b819c;
+    --accent: #0284c7;
+    --accent-soft: rgba(2, 132, 199, 0.12);
+    --gold: #d97706;
+    --gold-soft: rgba(217, 119, 6, 0.12);
+    --danger: #e11d48;
+    --danger-soft: rgba(225, 29, 72, 0.12);
+    --success: #059669;
+    --success-soft: rgba(5, 150, 105, 0.12);
+    --purple: #7c3aed;
+    --purple-soft: rgba(124, 58, 237, 0.12);
+    --cyan: #0891b2;
+    --shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    background-color: var(--bg-body);
+    background-image:
+      linear-gradient(var(--bg-grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--bg-grid) 1px, transparent 1px);
+    background-size: 28px 28px;
+    color: var(--text-primary);
+    min-height: 100vh;
+    line-height: 1.48;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  .num { font-variant-numeric: tabular-nums; font-family: "SF Mono", "JetBrains Mono", Consolas, monospace; }
+
+  /* Engineering Command Header */
+  .cmd-header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: linear-gradient(180deg, rgba(6, 18, 38, 0.98) 0%, rgba(8, 24, 50, 0.95) 100%);
+    border-bottom: 2px solid var(--border-strong);
+    padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(10px);
+  }
+  [data-theme="light"] .cmd-header {
+    background: linear-gradient(180deg, #ffffff 0%, #f1f7fd 100%);
+  }
+  .cmd-header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .cmd-left { display: flex; align-items: center; gap: 8px; }
+  .cmd-countdown {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.18), rgba(255, 77, 109, 0.14));
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    border-radius: 6px;
+    padding: 5px 10px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+  }
+  .cmd-countdown strong { font-size: 18px; color: var(--gold); line-height: 1; }
+  .cmd-title-box { text-align: center; flex: 1; min-width: 240px; }
+  .cmd-title {
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    background: linear-gradient(90deg, #7dd3fc, #ffffff, #7dd3fc);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  [data-theme="light"] .cmd-title {
+    background: linear-gradient(90deg, #0369a1, #0f172a, #0369a1);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .cmd-sub {
+    font-size: 11px;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 2px;
+    flex-wrap: wrap;
+  }
+  .offline-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--success-soft);
+    color: var(--success);
+    font-size: 10.5px;
+    font-weight: 600;
+  }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .cmd-head-btns { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .cmd-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border);
+  }
+
+  /* Tech Corner Panel */
+  .eng-panel {
+    position: relative;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 13px 14px;
+    box-shadow: var(--shadow);
+  }
+  .eng-panel::before,
+  .eng-panel::after {
+    content: "";
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border-color: var(--corner-glow);
+    border-style: solid;
+    pointer-events: none;
+  }
+  .eng-panel::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; border-top-left-radius: 4px; }
+  .eng-panel::after { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; border-bottom-right-radius: 4px; }
+
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding-bottom: 7px;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .panel-title {
+    font-size: 14px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    letter-spacing: 0.4px;
+  }
+  .panel-title::before {
+    content: "";
+    width: 4px;
+    height: 14px;
+    border-radius: 2px;
+    background: linear-gradient(180deg, #38bdf8, #0284c7);
+    display: inline-block;
+  }
+  .panel-sub { font-size: 11.5px; color: var(--text-secondary); }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    transition: all 0.15s ease;
+    white-space: nowrap;
+    text-decoration: none;
+  }
+  .btn:hover { background: var(--bg-card-hover); border-color: var(--border-strong); }
+  .btn-primary { background: linear-gradient(135deg, #0284c7, #0ea5e9); border-color: transparent; color: #fff; }
+  .btn-primary:hover { filter: brightness(1.1); }
+  .btn-success { background: var(--success-soft); border-color: rgba(16, 185, 129, 0.4); color: var(--success); }
+  .btn-gold { background: var(--gold-soft); border-color: rgba(245, 158, 11, 0.45); color: var(--gold); }
+  .btn-danger { background: var(--danger-soft); border-color: rgba(255, 77, 109, 0.42); color: var(--danger); }
+  .btn-purple { background: var(--purple-soft); border-color: rgba(167, 139, 250, 0.45); color: var(--purple); }
+  .btn-sm { padding: 4.5px 8.5px; font-size: 11.5px; }
+  .btn-xs { padding: 3px 7px; font-size: 11px; border-radius: 5px; }
+  .btn-ghost { background: transparent; border-color: transparent; color: var(--text-secondary); }
+
+  .container {
+    max-width: 1640px;
+    margin: 0 auto;
+    padding: 12px 14px 40px;
+  }
+
+  /* Alert Strip */
+  .alert-strip {
+    background: linear-gradient(90deg, rgba(255, 77, 109, 0.18), rgba(245, 158, 11, 0.12), rgba(9, 20, 40, 0.8));
+    border: 1px solid rgba(255, 77, 109, 0.45);
+    border-radius: var(--radius);
+    padding: 8px 13px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .alert-strip-left { display: flex; align-items: center; gap: 9px; flex: 1; min-width: 240px; }
+  .alert-badge {
+    background: var(--danger);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+  .alert-items { display: flex; gap: 7px; flex-wrap: wrap; font-size: 11.5px; }
+  .alert-chip {
+    background: var(--bg-input);
+    border: 1px solid rgba(255, 77, 109, 0.35);
+    padding: 2.5px 8px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  .alert-chip:hover { border-color: var(--danger); }
+
+  /* Top KPI Telemetry Bar */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .cust-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  @media (max-width: 1240px) { .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 820px) { .cust-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 640px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+  .kpi-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--kpi-color, var(--accent));
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    cursor: pointer;
+    transition: transform 0.15s, border-color 0.15s;
+  }
+  .kpi-card:hover { transform: translateY(-2px); border-color: var(--border-strong); }
+  .kpi-label { font-size: 11px; color: var(--text-secondary); margin-bottom: 3px; }
+  .kpi-value { font-size: 21px; font-weight: 800; line-height: 1.15; }
+  .kpi-foot { font-size: 10.5px; color: var(--text-muted); margin-top: 4px; }
+
+  /* Toolbar */
+  .toolbar {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 9px 12px;
+    margin-bottom: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 9px;
+  }
+  .tabs {
+    display: flex;
+    gap: 5px;
+    background: var(--bg-input);
+    padding: 3px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .tab-btn {
+    padding: 6px 12px;
+    border-radius: 5px;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .tab-btn.active {
+    background: linear-gradient(135deg, #0284c7, #0ea5e9);
+    color: #fff;
+    box-shadow: 0 2px 10px rgba(56, 189, 248, 0.35);
+  }
+  .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .input, .select {
+    background: var(--bg-input);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 6px 8px;
+    font-size: 12px;
+    outline: none;
+  }
+  .input:focus, .select:focus { border-color: var(--accent); }
+  .search-input { width: 168px; }
+
+  /* Engineering 3-Column Command Layout */
+  .cmd-grid-3 {
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr) 305px;
+    gap: 12px;
+    margin-bottom: 12px;
+    align-items: start;
+  }
+  @media (max-width: 1260px) {
+    .cmd-grid-3 { grid-template-columns: 1fr 1fr; }
+    .cmd-center-col { grid-column: 1 / -1; order: -1; }
+  }
+  @media (max-width: 780px) {
+    .cmd-grid-3 { grid-template-columns: 1fr; }
+  }
+
+  /* 4 Construction Section Towers */
+  .section-towers {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  @media (max-width: 820px) { .section-towers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+  .tower-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px;
+    cursor: pointer;
+    transition: all 0.16s;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .tower-card:hover { border-color: var(--border-strong); background: var(--bg-card-hover); }
+  .tower-card.active { border-color: var(--cat-color, var(--accent)); box-shadow: 0 0 0 1px var(--cat-color, var(--accent)); }
+  .tower-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+  .tower-code { font-size: 10.5px; font-weight: 700; color: var(--cat-color); letter-spacing: 0.5px; }
+  .tower-name { font-size: 13px; font-weight: 700; }
+  .building-visual { display: flex; align-items: flex-end; gap: 8px; margin: 2px 0; }
+  .floor-stack {
+    width: 34px; height: 44px; border: 1px solid var(--border-strong); border-radius: 3px;
+    background: var(--bg-input); position: relative; overflow: hidden;
+    display: flex; flex-direction: column-reverse; flex-shrink: 0;
+  }
+  .floor-fill {
+    width: 100%;
+    background: repeating-linear-gradient(0deg, var(--cat-color), var(--cat-color) 5px, rgba(255,255,255,0.28) 5px, rgba(255,255,255,0.28) 7px);
+    transition: height 0.3s ease;
+  }
+  .tower-stats { flex: 1; min-width: 0; }
+  .tower-pct { font-size: 20px; font-weight: 800; line-height: 1.1; color: var(--cat-color); }
+  .tower-meta { font-size: 10.5px; color: var(--text-secondary); margin-top: 2px; }
+
+  /* Crew list */
+  .crew-list { display: flex; flex-direction: column; gap: 9px; }
+  .crew-row {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    padding: 8px 10px; cursor: pointer; transition: border-color 0.15s;
+  }
+  .crew-row:hover { border-color: var(--accent); background: var(--bg-card-hover); }
+  .crew-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; font-size: 12.5px; }
+  .crew-name { font-weight: 700; display: flex; align-items: center; gap: 6px; }
+  .crew-bar-track { height: 8px; background: var(--bg-input); border-radius: 4px; overflow: hidden; border: 1px solid rgba(148,163,184,0.14); }
+  .crew-bar-fill { height: 100%; background: repeating-linear-gradient(-45deg, #0ea5e9, #0ea5e9 6px, #38bdf8 6px, #38bdf8 12px); transition: width 0.3s ease; }
+  .crew-foot { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--text-muted); margin-top: 4px; }
+
+  /* Safety / Alert list */
+  .safety-list { display: flex; flex-direction: column; gap: 8px; max-height: 410px; overflow-y: auto; }
+  .safety-item {
+    background: var(--bg-card); border: 1px solid var(--border); border-left: 4px solid var(--danger);
+    border-radius: 6px; padding: 8px 10px; cursor: pointer; transition: background 0.15s;
+  }
+  .safety-item.warn-gold { border-left-color: var(--gold); }
+  .safety-item:hover { background: var(--bg-card-hover); }
+  .safety-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 700; margin-bottom: 3px; }
+  .safety-sub { font-size: 11px; color: var(--text-secondary); margin-bottom: 4px; }
+  .safety-tag-row { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+
+  /* Badges */
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px; padding: 1.5px 6.5px;
+    border-radius: 4px; font-size: 10.5px; font-weight: 600; white-space: nowrap;
+  }
+  .c-key { background: rgba(56, 189, 248, 0.16); color: #38bdf8; }
+  .c-own { background: rgba(167, 139, 250, 0.16); color: #a78bfa; }
+  .c-bill { background: rgba(245, 158, 11, 0.16); color: #f59e0b; }
+  .c-new { background: rgba(16, 185, 129, 0.16); color: #34d399; }
+  [data-theme="light"] .c-key { color: #0369a1; }
+  [data-theme="light"] .c-own { color: #6d28d9; }
+  [data-theme="light"] .c-bill { color: #b45309; }
+  [data-theme="light"] .c-new { color: #047857; }
+
+  .b-rating { background: rgba(56, 189, 248, 0.14); color: #38bdf8; }
+  .b-credit { background: rgba(167, 139, 250, 0.14); color: #a78bfa; }
+  .b-collateral { background: rgba(245, 158, 11, 0.14); color: #f59e0b; }
+  .b-repay { background: rgba(255, 77, 109, 0.16); color: #ff6b86; }
+  .b-bill { background: rgba(34, 211, 238, 0.15); color: #22d3ee; }
+  .b-project { background: rgba(16, 185, 129, 0.14); color: #34d399; }
+  .b-post { background: rgba(236, 72, 153, 0.15); color: #f472b6; }
+  [data-theme="light"] .b-rating { color: #0369a1; }
+  [data-theme="light"] .b-credit { color: #6d28d9; }
+  [data-theme="light"] .b-collateral { color: #b45309; }
+  [data-theme="light"] .b-repay { color: #be123c; }
+  [data-theme="light"] .b-bill { color: #0e7490; }
+  [data-theme="light"] .b-project { color: #047857; }
+  [data-theme="light"] .b-post { color: #be185d; }
+
+  .tag-warn { background: var(--danger-soft); color: var(--danger); }
+  .tag-gold { background: var(--gold-soft); color: var(--gold); }
+  .tag-ok { background: var(--success-soft); color: var(--success); }
+  .tag-muted { background: rgba(148,163,184,0.14); color: var(--text-secondary); }
+
+  /* Progress Bar */
+  .prog-wrap { display: flex; align-items: center; gap: 7px; min-width: 100px; }
+  .prog-track { flex: 1; height: 7px; background: rgba(148, 163, 184, 0.18); border-radius: 3px; overflow: hidden; }
+  .prog-fill { height: 100%; border-radius: 3px; transition: width 0.25s ease; }
+  .prog-num { font-size: 11.5px; font-weight: 700; min-width: 34px; text-align: right; }
+
+  /* Customer Panorama Cards (一户多事) */
+  .cust-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(430px, 1fr));
+    gap: 12px;
+  }
+  @media (max-width: 520px) { .cust-grid { grid-template-columns: 1fr; } }
+  .cust-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .cust-card:hover { border-color: var(--border-strong); }
+  .cust-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  .cust-title { font-size: 14px; font-weight: 800; line-height: 1.3; }
+  .cust-meta-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; font-size: 11px; color: var(--text-secondary); }
+  .cust-exposure-bar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 10px;
+    font-size: 11px;
+  }
+  .cust-exp-cell span { display: block; color: var(--text-muted); font-size: 10px; }
+  .cust-exp-cell b { font-size: 13px; }
+  .cust-task-list { display: flex; flex-direction: column; gap: 6px; }
+  .cust-task-row {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .cust-task-row:hover { border-color: var(--accent); }
+  .cust-task-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; cursor: pointer; }
+  .cust-actions { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 4px; border-top: 1px dashed var(--border); }
+
+  /* Engineering Construction Gantt */
+  .gantt-container { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-input); }
+  .gantt-grid { min-width: 760px; position: relative; }
+  .gantt-header { display: flex; border-bottom: 1px solid var(--border-strong); background: var(--bg-card); position: sticky; top: 0; z-index: 5; }
+  .gantt-left-col { width: 245px; flex-shrink: 0; padding: 7px 10px; border-right: 1px solid var(--border); font-size: 11.5px; font-weight: 700; color: var(--text-secondary); }
+  .gantt-timeline-head { flex: 1; display: flex; position: relative; }
+  .gantt-tick { flex: 1; text-align: center; font-size: 10.5px; color: var(--text-muted); padding: 7px 1px; border-right: 1px dashed rgba(56, 189, 248, 0.14); white-space: nowrap; }
+  .gantt-tick.weekend { background: rgba(245, 158, 11, 0.12); color: var(--gold); font-weight: 700; }
+  .gantt-row { display: flex; border-bottom: 1px solid rgba(56, 189, 248, 0.11); transition: background 0.14s; cursor: pointer; }
+  .gantt-row:hover { background: var(--bg-card-hover); }
+  .gantt-row-info { width: 245px; flex-shrink: 0; padding: 7px 10px; border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; }
+  .gantt-row-title { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gantt-row-meta { font-size: 10.5px; color: var(--text-secondary); display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .gantt-row-track { flex: 1; position: relative; min-height: 44px; background-image: linear-gradient(90deg, rgba(56, 189, 248, 0.05) 1px, transparent 1px); background-size: 6.66% 100%; }
+  .gantt-today-line { position: absolute; top: 0; bottom: 0; width: 2px; background: #ff4d6d; box-shadow: 0 0 8px rgba(255, 77, 109, 0.7); z-index: 3; pointer-events: none; }
+  .gantt-today-tag { position: absolute; top: 2px; transform: translateX(-50%); background: #ff4d6d; color: #fff; font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 3px; white-space: nowrap; }
+  .gantt-bar { position: absolute; top: 11px; height: 21px; border-radius: 4px; border: 1px solid rgba(56, 189, 248, 0.55); overflow: hidden; display: flex; align-items: center; z-index: 2; }
+  .gantt-bar-fill { height: 100%; background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,0.16), rgba(255,255,255,0.16) 5px, transparent 5px, transparent 10px); }
+  .gantt-bar-label { position: absolute; left: 6px; right: 6px; font-size: 10px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gantt-expected-dot { position: absolute; top: 15px; width: 11px; height: 11px; transform: translateX(-50%) rotate(45deg); border: 2px solid #fff; z-index: 4; }
+
+  /* Bottom Overview Split */
+  .bottom-split { display: grid; grid-template-columns: 1.55fr 1fr; gap: 12px; }
+  @media (max-width: 1080px) { .bottom-split { grid-template-columns: 1fr; } }
+
+  /* Person Board Grid */
+  .person-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+  @media (max-width: 480px) { .person-grid { grid-template-columns: 1fr; } }
+  .person-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 13px; display: flex; flex-direction: column; gap: 9px; }
+  .person-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 9px; border-bottom: 1px solid var(--border); }
+  .person-id { display: flex; align-items: center; gap: 9px; }
+  .avatar { width: 34px; height: 34px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; color: #fff; flex-shrink: 0; }
+  .person-task-list { display: flex; flex-direction: column; gap: 8px; max-height: 410px; overflow-y: auto; }
+  .mini-task { background: var(--bg-input); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+  .mini-task:hover { border-color: var(--accent); }
+  .mini-task-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; cursor: pointer; }
+  .mini-task-name { font-size: 12.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mini-task-dates { font-size: 11px; color: var(--text-secondary); display: flex; justify-content: space-between; gap: 6px; margin-bottom: 5px; flex-wrap: wrap; }
+  .mini-actions { display: flex; gap: 5px; margin-top: 7px; flex-wrap: wrap; }
+
+  /* Table */
+  .table-wrap { width: 100%; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 980px; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  th { color: var(--text-secondary); font-weight: 700; font-size: 11.5px; background: var(--bg-card); white-space: nowrap; }
+  tr:hover td { background: var(--bg-card-hover); }
+
+  /* Checklist inside Modal */
+  .checklist-box { background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 9px 11px; display: flex; flex-direction: column; gap: 7px; }
+  .check-item { display: flex; align-items: center; gap: 8px; font-size: 12.5px; cursor: pointer; }
+  .check-item input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+  .check-item.checked span { text-decoration: line-through; color: var(--text-muted); }
+
+  .multi-check-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  @media (max-width: 520px) { .multi-check-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .multi-check-pill {
+    display: flex; align-items: center; gap: 5px; padding: 5px 7px; font-size: 11.5px;
+    background: var(--bg-input); border: 1px solid var(--border); border-radius: 5px; cursor: pointer;
+  }
+
+  /* Legend */
+  .legend-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 11px; color: var(--text-secondary); }
+  .legend-item { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; padding: 2px 6px; border-radius: 4px; }
+  .legend-item:hover { background: var(--bg-card-hover); }
+  .legend-swatch { width: 9px; height: 9px; border-radius: 2px; flex-shrink: 0; }
+
+  /* Modal */
+  .modal-mask {
+    position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78); backdrop-filter: blur(4px);
+    z-index: 100; display: none; align-items: center; justify-content: center; padding: 14px;
+  }
+  .modal-mask.open { display: flex; }
+  .modal {
+    background: var(--bg-panel); border: 1px solid var(--border-strong); border-radius: 10px;
+    width: 100%; max-width: 680px; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+  }
+  .modal-head { padding: 13px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; background: var(--bg-panel); z-index: 2; }
+  .modal-body { padding: 14px 16px; }
+  .modal-foot { padding: 11px 16px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+  .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 560px) { .form-grid { grid-template-columns: 1fr; } }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field.full { grid-column: 1 / -1; }
+  .field label { font-size: 11.5px; font-weight: 600; color: var(--text-secondary); }
+  .field .input, .field .select, .field textarea { width: 100%; }
+  .field textarea {
+    background: var(--bg-input); color: var(--text-primary); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 8px 10px; font-size: 12.5px; font-family: inherit; resize: vertical; min-height: 58px;
+  }
+  .weekend-hint { font-size: 11.5px; color: var(--gold); background: var(--gold-soft); padding: 6px 10px; border-radius: 5px; margin-top: 4px; display: none; }
+  .weekend-hint.show { display: block; }
+
+  /* Mobile Bottom Navigation Bar */
+  .mobile-nav { display: none; }
+  @media (max-width: 768px) {
+    body { padding-bottom: calc(74px + env(safe-area-inset-bottom)); }
+    .cmd-header { padding: calc(8px + env(safe-area-inset-top)) 10px 8px; }
+    .cmd-left { display: none; }
+    .cmd-title-box { text-align: left; min-width: 0; }
+    .cmd-title { font-size: 15px; letter-spacing: 0.5px; }
+    .cmd-sub { justify-content: flex-start; font-size: 10px; }
+    .cmd-actions { overflow-x: auto; flex-wrap: nowrap; justify-content: flex-start; padding-bottom: 2px; }
+    .toolbar .tabs { display: none; }
+    .search-input { width: 100%; flex: 1; min-width: 140px; }
+    .mobile-nav {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      z-index: 60;
+      background: rgba(6, 17, 36, 0.96);
+      border-top: 1px solid var(--border-strong);
+      backdrop-filter: blur(12px);
+      padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    }
+    [data-theme="light"] .mobile-nav { background: rgba(255, 255, 255, 0.96); }
+    .m-nav-btn {
+      border: none; background: transparent; color: var(--text-secondary);
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      font-size: 10.5px; font-weight: 600; padding: 4px 2px; cursor: pointer; border-radius: 6px;
+    }
+    .m-nav-btn .ico { font-size: 16px; line-height: 1.1; }
+    .m-nav-btn.active { color: var(--accent); background: var(--accent-soft); }
+    .toast { bottom: calc(82px + env(safe-area-inset-bottom)); right: 12px; left: 12px; text-align: center; }
+  }
+
+  /* PIN Lock Screen */
+  .pin-overlay {
+    position: fixed; inset: 0; z-index: 999; background: rgba(4, 11, 22, 0.96);
+    backdrop-filter: blur(14px); display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  .pin-overlay.open { display: flex; }
+  .pin-box {
+    background: var(--bg-panel); border: 1px solid var(--border-strong); border-radius: 12px;
+    padding: 24px 20px; width: 100%; max-width: 340px; text-align: center; box-shadow: var(--shadow);
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed; right: 20px; bottom: 20px; z-index: 200;
+    background: var(--bg-card); border: 1px solid var(--accent); color: var(--text-primary);
+    padding: 10px 15px; border-radius: 8px; font-size: 12.5px; font-weight: 600;
+    box-shadow: var(--shadow); opacity: 0; transform: translateY(12px); pointer-events: none; transition: all 0.22s ease;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  .hidden { display: none !important; }
+  .empty-state { text-align: center; padding: 30px 16px; color: var(--text-muted); font-size: 13px; }
+</style>
+</head>
+<body>
+
+<header class="cmd-header">
+  <div class="cmd-header-top">
+    <div class="cmd-left">
+      <div class="cmd-countdown">
+        <span>年末考核倒计时</span>
+        <strong class="num" id="yearEndDays">14</strong>
+        <span>天</span>
+      </div>
+    </div>
+
+    <div class="cmd-title-box">
+      <div class="cmd-title">银行对公信贷进度指挥舱</div>
+      <div class="cmd-sub">
+        <span id="todayDisplay" class="num">基准日：2026-12-17</span>
+        <span class="num" id="liveClock"></span>
+        <span class="offline-pill"><span class="dot"></span>PWA移动离线可用 · 客户数据本地加密</span>
+      </div>
+    </div>
+
+    <div class="cmd-head-btns">
+      <button class="btn btn-primary btn-sm" id="btnAddTask">+ 新增任务</button>
+      <button class="btn btn-purple btn-sm" id="btnAddCust">+ 新增客户</button>
+      <button class="btn btn-gold btn-sm" id="btnCopyBrief">催办播报</button>
+    </div>
+  </div>
+
+  <div class="cmd-actions">
+    <button class="btn btn-xs btn-success" id="btnInstallPwa">📱 安装到手机</button>
+    <a class="btn btn-xs" href="https://my.feishu.cn/wiki/RK4OwEMAFi9doRk1CKrcF3oqnqg?table=blkDjGQnh3LksSdc" target="_blank" rel="noopener">🔗 打开飞书大屏</a>
+    <button class="btn btn-xs" id="btnPrivacyToggle">脱敏投屏：关</button>
+    <button class="btn btn-xs" id="btnPinToggle">🔒 锁屏口令</button>
+    <button class="btn btn-xs" id="btnBackupJson">备份/恢复JSON</button>
+    <button class="btn btn-xs" id="btnImportOpen">导入CSV</button>
+    <button class="btn btn-xs" id="btnExportCsv">导出CSV</button>
+    <button class="btn btn-xs" id="btnThemeToggle">切换亮/暗色</button>
+  </div>
+</header>
+
+<main class="container">
+  <!-- 临期与撞周末预警条 -->
+  <section class="alert-strip" id="alertStrip">
+    <div class="alert-strip-left">
+      <span class="alert-badge" id="alertCountBadge">临期预警</span>
+      <div class="alert-items" id="alertItems"></div>
+    </div>
+    <button class="btn btn-sm btn-danger" id="btnFilterUrgent">仅看预警任务</button>
+  </section>
+
+  <!-- 6项核心工程遥测KPI -->
+  <section class="kpi-grid" id="kpiGrid"></section>
+
+  <!-- 视图切换与多维筛选栏 -->
+  <section class="toolbar">
+    <div class="tabs" role="tablist">
+      <button class="tab-btn active" data-view="overview">总览大屏</button>
+      <button class="tab-btn" data-view="customers">客户全景（一户多事）</button>
+      <button class="tab-btn" data-view="gantt">进度排期甘特图</button>
+      <button class="tab-btn" data-view="people">按人看板（6人总表）</button>
+      <button class="tab-btn" data-view="table">全量台账明细</button>
+    </div>
+    <div class="filters">
+      <select class="select" id="filterCategory" aria-label="按业务条线筛选">
+        <option value="all">全部四大业务条线</option>
+        <option value="大客户中心挂钩">大客户中心挂钩</option>
+        <option value="自有信贷客户">自有信贷客户</option>
+        <option value="票据客户">票据客户</option>
+        <option value="新客户进展">新客户进展</option>
+      </select>
+      <select class="select" id="filterOwner" aria-label="按客户经理筛选"></select>
+      <select class="select" id="filterType" aria-label="按信贷事项筛选">
+        <option value="all">全部12类信贷事项</option>
+        <option value="年度评级">年度评级</option>
+        <option value="授信续期">授信续期</option>
+        <option value="押品重评">押品重评</option>
+        <option value="还款付息">还款付息</option>
+        <option value="贷后检查">贷后检查</option>
+        <option value="五级分类/风控">五级分类/风控</option>
+        <option value="抵押/保险/年检">抵押/保险/年检</option>
+        <option value="票据准入">票据准入</option>
+        <option value="贴现出账">贴现出账</option>
+        <option value="资料归档">资料归档</option>
+        <option value="开户与尽调">开户与尽调</option>
+        <option value="新客申报投放">新客申报投放</option>
+      </select>
+      <select class="select" id="filterRisk" aria-label="按进度状态筛选">
+        <option value="all">全部进度状态</option>
+        <option value="urgent">临期/已逾期（≤7天）</option>
+        <option value="weekend">撞周末/节假日需提前</option>
+        <option value="delay">预计超期延误</option>
+        <option value="active">在办中（未办结）</option>
+        <option value="done">已办结</option>
+      </select>
+      <input type="text" class="input search-input" id="filterSearch" placeholder="搜索客户、事项、经办人...">
+      <button class="btn btn-sm" id="btnResetFilter">重置</button>
+    </div>
+  </section>
+
+  <!-- 视图1：智慧总控大屏 -->
+  <section id="view-overview">
+    <div class="cmd-grid-3">
+      <div class="eng-panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">6位客户经理推进进度</div>
+            <div class="panel-sub">点击任意经理联动全屏筛选</div>
+          </div>
+        </div>
+        <div class="crew-list" id="crewList"></div>
+      </div>
+
+      <div class="cmd-center-col" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="eng-panel">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">四大业务条线进度总览</div>
+              <div class="panel-sub">点击卡片切换条线聚焦（含去重授信客户数）</div>
+            </div>
+            <span class="badge tag-ok" id="overallBuildPct">整体进度 0%</span>
+          </div>
+          <div class="section-towers" id="catBar"></div>
+        </div>
+
+        <div class="eng-panel">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">核心节点总进度甘特排期图</div>
+              <div class="panel-sub">红线=今日 · 进度条=计划周期 · ◆=预计办结 · 黄列=周末</div>
+            </div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button class="btn btn-xs mini-gantt-btn btn-primary" data-mdays="21">近21天</button>
+              <button class="btn btn-xs mini-gantt-btn" data-mdays="45">近45天</button>
+              <button class="btn btn-xs" id="btnGotoGantt">全屏甘特 →</button>
+            </div>
+          </div>
+          <div class="gantt-container" id="overviewGanttBox"></div>
+        </div>
+      </div>
+
+      <div class="eng-panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">临期与撞周末督办预警</div>
+            <div class="panel-sub">撞周末/临期/超期置顶，点击核对SOP</div>
+          </div>
+        </div>
+        <div class="safety-list" id="safetyList"></div>
+      </div>
+    </div>
+
+    <div class="bottom-split">
+      <div class="eng-panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">近期重点到期快捷打卡清单</div>
+            <div class="panel-sub">支持 +25% 推进、一键办结或“排下期”</div>
+          </div>
+        </div>
+        <div class="table-wrap" id="overviewUrgentTable"></div>
+      </div>
+
+      <div class="eng-panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title" id="rightChartTitle">四大业务条线分布</div>
+          </div>
+          <div style="display:flex;gap:5px;">
+            <button class="btn btn-xs btn-primary chart-dim-btn" data-dim="category">四大条线</button>
+            <button class="btn btn-xs chart-dim-btn" data-dim="type">12类事项</button>
+          </div>
+        </div>
+        <div class="chart-box" id="chartTypes"></div>
+        <div class="legend-row" id="typeLegend"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 视图2：客户全景（一户多事） -->
+  <section id="view-customers" class="hidden">
+    <div class="cust-kpi-grid" id="custKpiGrid"></div>
+    <div class="eng-panel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">客户全景视图（一户一档 · 同户多事联动）</div>
+          <div class="panel-sub">授信总额与用信余额按客户去重统计；支持查看名下所有并发事项、主办/经办协同及「⚡一键派发常规任务」</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-sm btn-danger" id="btnCustFilterRisk">仅看预警客户</button>
+          <button class="btn btn-sm btn-purple" id="btnAddCustInline">+ 新增客户主档</button>
+        </div>
+      </div>
+      <div class="cust-grid" id="customerGrid"></div>
+    </div>
+  </section>
+
+  <!-- 视图3：全屏甘特图 -->
+  <section id="view-gantt" class="hidden">
+    <div class="eng-panel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">全量业务节点进度甘特排期图</div>
+          <div class="panel-sub">红线=今日基准；◆=预计办结日（红点表示预计超期）；浅黄列=周末</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-sm gantt-range-btn btn-primary" data-days="30">近30天</button>
+          <button class="btn btn-sm gantt-range-btn" data-days="60">近60天</button>
+          <button class="btn btn-sm gantt-range-btn" data-days="120">近120天</button>
+          <button class="btn btn-sm gantt-range-btn" data-days="365">全年365天</button>
+        </div>
+      </div>
+      <div class="gantt-container" id="ganttContainer"></div>
+    </div>
+  </section>
+
+  <!-- 视图4：按人看板 -->
+  <section id="view-people" class="hidden">
+    <div class="eng-panel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">6位客户经理个人业务台账看板</div>
+          <div class="panel-sub">支持按经办人查看跨客户协办任务，直接卡片内推进或排下期</div>
+        </div>
+        <button class="btn btn-sm" id="btnManageMembers">管理团队成员名单</button>
+      </div>
+      <div class="person-grid" id="personGrid"></div>
+    </div>
+  </section>
+
+  <!-- 视图5：全量台账明细 -->
+  <section id="view-table" class="hidden">
+    <div class="eng-panel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">全团队四大条线任务明细总表</div>
+          <div class="panel-sub" id="tableCountText">共 0 条记录</div>
+        </div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;">
+          <button class="btn btn-sm" id="btnRestoreDemo">恢复示例数据</button>
+          <button class="btn btn-sm btn-danger" id="btnClearAll">清空全部任务</button>
+        </div>
+      </div>
+      <div class="table-wrap" id="fullTableWrap"></div>
+    </div>
+  </section>
+</main>
+
+<!-- 手机端底部导航栏 -->
+<nav class="mobile-nav" aria-label="移动端视图导航">
+  <button class="m-nav-btn active" data-view="overview"><span class="ico">📊</span><span>总览</span></button>
+  <button class="m-nav-btn" data-view="customers"><span class="ico">🏢</span><span>客户</span></button>
+  <button class="m-nav-btn" data-view="gantt"><span class="ico">📅</span><span>甘特</span></button>
+  <button class="m-nav-btn" data-view="people"><span class="ico">👥</span><span>按人</span></button>
+  <button class="m-nav-btn" data-view="table"><span class="ico">📋</span><span>台账</span></button>
+</nav>
+
+<!-- 客户主档新增/编辑弹窗 -->
+<div class="modal-mask" id="custModal">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div class="panel-title" id="custModalTitle">新增客户主档（一户一档）</div>
+      <button class="btn btn-sm btn-ghost" data-close="custModal">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="custForm" class="form-grid">
+        <input type="hidden" id="cId">
+        <div class="field">
+          <label for="cName">客户简称 / 内部代号 *</label>
+          <input type="text" class="input" id="cName" placeholder="如：某省属交投集团（请脱敏）" required>
+        </div>
+        <div class="field">
+          <label for="cCode">客户编号</label>
+          <input type="text" class="input" id="cCode" placeholder="如：KH-0011">
+        </div>
+        <div class="field">
+          <label for="cCategory">所属业务条线 *</label>
+          <select class="select" id="cCategory" required>
+            <option value="大客户中心挂钩">大客户中心挂钩</option>
+            <option value="自有信贷客户">自有信贷客户</option>
+            <option value="票据客户">票据客户</option>
+            <option value="新客户进展">新客户进展</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="cLeadOwner">主办客户经理 *</label>
+          <select class="select" id="cLeadOwner" required></select>
+        </div>
+        <div class="field">
+          <label for="cStatus">客户状态</label>
+          <select class="select" id="cStatus">
+            <option value="存量授信">存量授信</option>
+            <option value="票据活跃">票据活跃</option>
+            <option value="储备新客">储备新客</option>
+            <option value="已退出">已退出</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="cLimit">授信总额度（万元，去重口径）</label>
+          <input type="number" class="input" id="cLimit" min="0" step="100" placeholder="0">
+        </div>
+        <div class="field">
+          <label for="cUsed">当前用信余额（万元，去重口径）</label>
+          <input type="number" class="input" id="cUsed" min="0" step="100" placeholder="0">
+        </div>
+        <div class="field full">
+          <label>常规必办事项（用于一键派发任务包）</label>
+          <div class="multi-check-grid" id="cStandardTypesBox"></div>
+        </div>
+        <div class="field full">
+          <label for="cNote">客户备注说明</label>
+          <textarea id="cNote" placeholder="记录客户常规管理要求、主办支行或协同分工说明..."></textarea>
+        </div>
+      </form>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-danger hidden" id="btnDeleteCust" style="margin-right:auto;">删除客户主档</button>
+      <button class="btn" data-close="custModal">取消</button>
+      <button class="btn btn-primary" id="btnSaveCust">保存客户主档</button>
+    </div>
+  </div>
+</div>
+
+<!-- 新增 / 编辑任务弹窗 -->
+<div class="modal-mask" id="taskModal">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div class="panel-title" id="taskModalTitle">新增对公业务节点</div>
+      <button class="btn btn-sm btn-ghost" data-close="taskModal">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="taskForm" class="form-grid">
+        <input type="hidden" id="fId">
+        <div class="field full">
+          <label for="fCustomerId">归属客户（联动主档，支持一户多事）*</label>
+          <select class="select" id="fCustomerId" required></select>
+          <div id="fLeadHint" style="font-size:11px;color:var(--accent);margin-top:2px;"></div>
+        </div>
+        <div class="field">
+          <label for="fCategory">所属业务条线 *</label>
+          <select class="select" id="fCategory" required>
+            <option value="大客户中心挂钩">大客户中心挂钩</option>
+            <option value="自有信贷客户">自有信贷客户</option>
+            <option value="票据客户">票据客户</option>
+            <option value="新客户进展">新客户进展</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="fType">具体信贷事项（联动SOP模板）*</label>
+          <select class="select" id="fType" required>
+            <option value="年度评级">年度评级</option>
+            <option value="授信续期">授信续期</option>
+            <option value="押品重评">押品重评</option>
+            <option value="还款付息">还款付息</option>
+            <option value="贷后检查">贷后检查</option>
+            <option value="五级分类/风控">五级分类/风控</option>
+            <option value="抵押/保险/年检">抵押/保险/年检</option>
+            <option value="票据准入">票据准入</option>
+            <option value="贴现出账">贴现出账</option>
+            <option value="资料归档">资料归档</option>
+            <option value="开户与尽调">开户与尽调</option>
+            <option value="新客申报投放">新客申报投放</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="fOwner">具体经办客户经理 *</label>
+          <select class="select" id="fOwner" required></select>
+        </div>
+        <div class="field">
+          <label for="fCycle">循环周期</label>
+          <select class="select" id="fCycle">
+            <option value="无（一次性）">无（一次性）</option>
+            <option value="每月(+1月)">每月(+1月)</option>
+            <option value="每季(+3月)">每季(+3月)</option>
+            <option value="每半年(+6月)">每半年(+6月)</option>
+            <option value="每年(+12月)">每年(+12月)</option>
+          </select>
+        </div>
+        <div class="field full">
+          <label for="fProject">具体事项说明 *</label>
+          <input type="text" class="input" id="fProject" placeholder="如：四季度流贷还本付息 / 年度信用评级复评" required>
+        </div>
+        <div class="field">
+          <label for="fStart">启动日期</label>
+          <input type="date" class="input" id="fStart" required>
+        </div>
+        <div class="field">
+          <label for="fDue">业务硬性到期时间 *</label>
+          <input type="date" class="input" id="fDue" required>
+          <div class="weekend-hint" id="fDueWeekendHint"></div>
+        </div>
+        <div class="field">
+          <label for="fExpected">预计办结时间 *</label>
+          <input type="date" class="input" id="fExpected" required>
+        </div>
+        <div class="field">
+          <label for="fStage">当前推进阶段</label>
+          <select class="select" id="fStage">
+            <option value="资料收集">资料收集</option>
+            <option value="尽调核查">尽调核查</option>
+            <option value="审查审批">审查审批</option>
+            <option value="放款/出账准备">放款/出账准备</option>
+            <option value="待资料归档">待资料归档</option>
+            <option value="已办结">已办结</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="fProgress">当前进度：<span id="fProgressVal">50%</span>（勾选SOP自动算）</label>
+          <input type="range" id="fProgress" min="0" max="100" step="5" value="50">
+        </div>
+        <div class="field">
+          <label for="fAmount" id="fAmountLabel">单笔发生/贴现金额（万元，选填）</label>
+          <input type="number" class="input" id="fAmount" min="0" step="10" placeholder="仅填单笔发生额，总额度记客户主档">
+        </div>
+        <div class="field full">
+          <label>银行对公信贷合规 SOP 4步核对清单</label>
+          <div class="checklist-box" id="fChecklistBox"></div>
+        </div>
+        <div class="field full">
+          <label for="fNote">堵点 / 协同 / 风险备注</label>
+          <textarea id="fNote" placeholder="记录客户反馈、主办与协办分工或撞周末提醒..."></textarea>
+        </div>
+      </form>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-danger hidden" id="btnDeleteTask" style="margin-right:auto;">删除任务</button>
+      <button class="btn" data-close="taskModal">取消</button>
+      <button class="btn btn-primary" id="btnSaveTask">保存节点</button>
+    </div>
+  </div>
+</div>
+
+<!-- 办结并排下期弹窗 -->
+<div class="modal-mask" id="recurModal">
+  <div class="modal" style="max-width:460px;" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div class="panel-title">办结并自动排期下期节点</div>
+      <button class="btn btn-sm btn-ghost" data-close="recurModal">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+      <p id="recurDesc" style="font-size:13px;color:var(--text-secondary);"></p>
+      <div class="field">
+        <label for="recurCycle">下期顺延周期</label>
+        <select class="select" id="recurCycle">
+          <option value="每月(+1月)">每月(+1月)</option>
+          <option value="每季(+3月)" selected>每季(+3月)</option>
+          <option value="每半年(+6月)">每半年(+6月)</option>
+          <option value="每年(+12月)">每年(+12月)</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close="recurModal">取消</button>
+      <button class="btn btn-success" id="btnDoRecur">确认办结并生成下期</button>
+    </div>
+  </div>
+</div>
+
+<!-- 一键微信/飞书催办播报弹窗 -->
+<div class="modal-mask" id="briefModal">
+  <div class="modal" style="max-width:600px;" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div class="panel-title">每日微信 / 飞书群催办播报</div>
+      <button class="btn btn-sm btn-ghost" data-close="briefModal">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <span style="font-size:12px;color:var(--text-secondary);">已按负责经理分组，支持脱敏模式防敏感客户名外泄：</span>
+        <label style="font-size:12px;display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
+          <input type="checkbox" id="briefMaskToggle" checked> 客户名脱敏输出
+        </label>
+      </div>
+      <textarea id="briefText" style="min-height:250px;width:100%;background:var(--bg-input);color:var(--text-primary);border:1px solid var(--border);border-radius:6px;padding:11px;font-size:12.5px;line-height:1.6;"></textarea>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close="briefModal">关闭</button>
+      <button class="btn btn-primary" id="btnCopyBriefNow">一键复制播报文本</button>
+    </div>
+  </div>
+</div>
+
+<!-- 安装到手机 PWA 指南弹窗 -->
+<div class="modal-mask" id="pwaModal">
+  <div class="modal" style="max-width:480px;" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div class="panel-title">安装为手机独立 App（PWA）</div>
+      <button class="btn btn-sm btn-ghost" data-close="pwaModal">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;font-size:13px;color:var(--text-secondary);">
+      <div style="background:var(--bg-input);border:1px solid var(--border);border-radius:6px;padding:10px 12px;">
+        <b style="color:var(--accent);">🍎 苹果 iPhone / iPad (Safari 浏览器)</b>
+        <p style="margin-top:4px;">1. 用 <b>Safari</b> 打开本页面链接；<br>2. 点击底部中间的 <b>分享按钮（方框向上箭头）</b>；<br>3. 下滑点击 <b>「添加到主屏幕」</b>，桌面即生成独立图标，点开全屏像原生 App 一样使用。</p>
+      </div>
+      <div style="background:var(--bg-input);border:1px solid var(--border);border-radius:6px;padding:10px 12px;">
+        <b style="color:var(--success);">🤖 安卓手机 (Chrome / Edge / 手机自带浏览器)</b>
+        <p style="margin-top:4px;">1. 点击浏览器右上角菜单 <b>⋮</b>；<br>2. 选择 <b>「添加到主屏幕」</b> 或 <b>「安装应用」</b>；<br>3. 断网也能打开看台账，所有更改自动保存本地。</p>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-primary" data-close="pwaModal">我知道了</button>
+    </div>
+  </div>
+</div>
+
+<!-- JSON 数据备份与恢复弹窗 -->
+<div class="modal-mask" id="backupModal">
+  <div class="modal" style="max-width:520px;" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div class="panel-title">客户主档与任务 JSON 备份 / 跨设备迁移</div>
+      <button class="btn btn-sm btn-ghost" data-close="backupModal">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+      <p style="font-size:12.5px;color:var(--text-secondary);">
+        由于客户数据仅保存在当前设备本地不上传外部服务器，换手机或清缓存前可点击「导出完整JSON备份」，再到新设备导入恢复。
+      </p>
+      <button class="btn btn-primary" id="btnExportJson">⬇ 导出完整 JSON 备份文件（含客户主档+任务）</button>
+      <div class="field">
+        <label for="jsonFileInput">从 JSON 备份文件恢复</label>
+        <input type="file" id="jsonFileInput" accept=".json,application/json" class="input">
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close="backupModal">关闭</button>
+      <button class="btn btn-success" id="btnImportJson">确认恢复备份</button>
+    </div>
+  </div>
+</div>
+
+<!-- CSV 导入弹窗 -->
+<div class="modal-mask" id="importModal">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div class="panel-title">导入 / 合并团队成员 CSV 总表</div>
+      <button class="btn btn-sm btn-ghost" data-close="importModal">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+      <p style="font-size:12.5px;color:var(--text-secondary);">支持导入 12 列 CSV（自动匹配并挂接同名客户主档，若客户不存在则自动补建客户主档）。</p>
+      <div class="field">
+        <label>导入模式</label>
+        <select class="select" id="importMode">
+          <option value="merge">追加汇总到现有总表</option>
+          <option value="replace">覆盖替换当前任务</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="csvFileInput">选择 CSV 文件</label>
+        <input type="file" id="csvFileInput" accept=".csv,text/csv" class="input">
+      </div>
+      <div class="field">
+        <label for="csvTextInput">或粘贴 CSV 内容</label>
+        <textarea id="csvTextInput" placeholder="所属业务条线,负责客户经理,具体信贷事项,客户简称/代号,具体事项说明,启动日期,到期时间,预计办结时间,当前推进阶段,进度,涉及金额,备注"></textarea>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close="importModal">取消</button>
+      <button class="btn btn-primary" id="btnDoImport">确认导入</button>
+    </div>
+  </div>
+</div>
+
+<!-- 团队成员管理弹窗 -->
+<div class="modal-mask" id="memberModal">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div class="panel-title">管理团队成员名单（每行一位）</div>
+      <button class="btn btn-sm btn-ghost" data-close="memberModal">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+      <textarea id="memberTextarea" style="min-height:160px;width:100%;background:var(--bg-input);color:var(--text-primary);border:1px solid var(--border);border-radius:6px;padding:10px;font-size:13px;"></textarea>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close="memberModal">取消</button>
+      <button class="btn btn-primary" id="btnSaveMembers">保存名单</button>
+    </div>
+  </div>
+</div>
+
+<!-- PIN 设置弹窗 -->
+<div class="modal-mask" id="pinSetupModal">
+  <div class="modal" style="max-width:380px;" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div class="panel-title">移动端隐私锁屏口令</div>
+      <button class="btn btn-sm btn-ghost" data-close="pinSetupModal">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+      <p style="font-size:12.5px;color:var(--text-secondary);">设置 4～8 位访问口令后，每次打开指挥舱需输入口令解锁；留空保存则关闭锁屏。</p>
+      <input type="password" class="input" id="pinSetupInput" placeholder="输入新口令（留空表示关闭）">
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close="pinSetupModal">取消</button>
+      <button class="btn btn-primary" id="btnSavePin">保存设置</button>
+    </div>
+  </div>
+</div>
+
+<!-- 确认操作弹窗 -->
+<div class="modal-mask" id="confirmModal">
+  <div class="modal" style="max-width:420px;" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div class="panel-title" id="confirmTitle">确认操作</div>
+      <button class="btn btn-sm btn-ghost" data-close="confirmModal">✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="confirmDesc" style="font-size:13.5px;color:var(--text-secondary);"></p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close="confirmModal">取消</button>
+      <button class="btn btn-danger" id="btnConfirmOk">确认执行</button>
+    </div>
+  </div>
+</div>
+
+<!-- PIN 解锁遮罩 -->
+<div class="pin-overlay" id="pinOverlay">
+  <div class="pin-box">
+    <div style="font-size:28px;margin-bottom:8px;">🔒</div>
+    <div style="font-size:16px;font-weight:800;margin-bottom:4px;">银行对公信贷进度指挥舱</div>
+    <div style="font-size:12px;color:var(--text-secondary);margin-bottom:14px;">请输入本地隐私访问口令解锁</div>
+    <input type="password" class="input" id="pinUnlockInput" placeholder="输入访问口令" style="width:100%;text-align:center;font-size:16px;margin-bottom:10px;">
+    <button class="btn btn-primary" id="btnUnlockPin" style="width:100%;">解锁进入</button>
+    <div id="pinErrText" style="font-size:11.5px;color:var(--danger);margin-top:8px;min-height:16px;"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function() {
+  function getTodayStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  const TODAY_STR = getTodayStr();
+
+  const STORAGE_CUSTOMERS = 'corp_bank_cmd_customers_v5';
+  const STORAGE_TASKS = 'corp_bank_cmd_tasks_v5';
+  const STORAGE_MEMBERS = 'corp_bank_cmd_members_v5';
+  const STORAGE_THEME = 'corp_bank_dashboard_theme_v1';
+  const STORAGE_PIN = 'corp_bank_cmd_pin_v1';
+
+  const DEFAULT_MEMBERS = ['王子民', '吴春琼', '张中阳', '王思威', '罗俊青', '刘鹏'];
+
+  const CATEGORY_META = {
+    '大客户中心挂钩': { code: '条线一', color: '#38bdf8', badge: 'c-key', desc: '评级 · 还款 · 押品' },
+    '自有信贷客户':   { code: '条线二', color: '#a78bfa', badge: 'c-own', desc: '授信 · 贷后 · 分类' },
+    '票据客户':       { code: '条线三', color: '#f59e0b', badge: 'c-bill', desc: '准入 · 贴现 · 归档' },
+    '新客户进展':     { code: '条线四', color: '#10b981', badge: 'c-new', desc: '开户 · 尽调 · 投放' }
+  };
+
+  const TYPE_META = {
+    '年度评级':     { color: '#38bdf8', badge: 'b-rating', cycle: '每年(+12月)' },
+    '授信续期':     { color: '#a78bfa', badge: 'b-credit', cycle: '每年(+12月)' },
+    '押品重评':     { color: '#f59e0b', badge: 'b-collateral', cycle: '每年(+12月)' },
+    '还款付息':     { color: '#ff4d6d', badge: 'b-repay', cycle: '每季(+3月)' },
+    '贷后检查':     { color: '#ec4899', badge: 'b-post', cycle: '每季(+3月)' },
+    '五级分类/风控': { color: '#fb7185', badge: 'b-repay', cycle: '每季(+3月)' },
+    '抵押/保险/年检': { color: '#c084fc', badge: 'b-credit', cycle: '每年(+12月)' },
+    '票据准入':     { color: '#22d3ee', badge: 'b-bill', cycle: '无（一次性）' },
+    '贴现出账':     { color: '#fb923c', badge: 'b-collateral', cycle: '无（一次性）' },
+    '资料归档':     { color: '#eab308', badge: 'b-bill', cycle: '无（一次性）' },
+    '开户与尽调':   { color: '#34d399', badge: 'b-project', cycle: '无（一次性）' },
+    '新客申报投放': { color: '#10b981', badge: 'b-project', cycle: '无（一次性）' }
+  };
+
+  const SOP_TEMPLATES = {
+    '年度评级':     ['收集最新财报与审计报告', '核验财务指标与授信模型', '提交大客户中心复核', '完成系统评级生效归档'],
+    '授信续期':     ['启动续期尽调与额度测算', '撰写授信调查报告', '报送审查审批会议', '落实批复条件并生效'],
+    '押品重评':     ['委托评估机构现场查勘', '核对重评价值与抵押率', '系统录入重评报告', '完成押品价值重估审批'],
+    '还款付息':     ['提前通知客户备足资金', '核对结算账户余额', '跟踪扣款或还旧借新', '确认本息结清零逾期'],
+    '贷后检查':     ['核查资金流向与回单', '实地走访核验经营情况', '撰写贷后检查报告', '系统提交贷后归档'],
+    '五级分类/风控': ['排查涉诉与工商舆情', '评估现金流与偿债能力', '提交五级分类认定', '完成风控措施落实'],
+    '抵押/保险/年检': ['核查押品保险与他项权证', '督促客户续保或年检', '反洗钱受益所有人核验', '影像资料归档入库'],
+    '票据准入':     ['核验企业资质与贸易背景', '收集准入基础证照', '提交票据业务准入审批', '开通票据贴现权限'],
+    '贴现出账':     ['查验票面要素与背书连续', '核对增值税发票与合同', '完成利率定价与审批', '贴现资金出账'],
+    '资料归档':     ['回收贸易合同与发票原件', '核对发票真伪与查重', '扫描上传影像系统', '纸质档案移交入库'],
+    '开户与尽调':   ['预约核实经营场地', '协助开立对公结算户', '收集基础尽调资料', '完成初筛与方案拟定'],
+    '新客申报投放': ['撰写授信申报材料', '落实担保与审批条件', '签署借款与担保合同', '完成首笔信贷投放']
+  };
+
+  const AVATAR_COLORS = ['#0284c7','#7c3aed','#d97706','#e11d48','#059669','#0891b2'];
+  const HOLIDAYS = {
+    '2027-01-01': '元旦', '2027-01-02': '元旦假期', '2027-01-03': '元旦假期'
+  };
+
+  function buildChecks(type, doneCount) {
+    const list = SOP_TEMPLATES[type] || SOP_TEMPLATES['贷后检查'];
+    return list.map((text, idx) => ({ text, done: idx < doneCount }));
+  }
+
+  function getDefaultCustomers() {
+    return [
+      { id: 'c1', code: 'KH-0001', name: '昆明某省属建工集团（示例）', category: '大客户中心挂钩', leadOwner: '王子民', status: '存量授信', creditLimit: 15000, usedBalance: 11200, standardTypes: ['年度评级','授信续期','押品重评','还款付息','贷后检查'], note: '核心省属大客户，年均含评级、押品重评、多笔提款及按季结息' },
+      { id: 'c2', code: 'KH-0002', name: '某有色金属加工企业（示例）', category: '自有信贷客户', leadOwner: '王思威', status: '存量授信', creditLimit: 6000, usedBalance: 4800, standardTypes: ['授信续期','还款付息','贷后检查','五级分类/风控'], note: '自有存量制造类客户，按季结息并跟踪年底还旧借新' },
+      { id: 'c3', code: 'KH-0003', name: '某省属文旅控股集团（示例）', category: '大客户中心挂钩', leadOwner: '罗俊青', status: '存量授信', creditLimit: 12000, usedBalance: 8600, standardTypes: ['年度评级','押品重评','还款付息','贷后检查'], note: '大客户中心挂钩固定资产贷款客户，按季结息' },
+      { id: 'c4', code: 'KH-0004', name: '某建材贸易有限公司（示例）', category: '票据客户', leadOwner: '王子民', status: '票据活跃', creditLimit: 5000, usedBalance: 3500, standardTypes: ['票据准入','贴现出账','资料归档'], note: '高频银票贴现贸易客户，重点关注贸易背景发票归档' },
+      { id: 'c5', code: 'KH-0005', name: '某生物医药科技公司（示例）', category: '自有信贷客户', leadOwner: '吴春琼', status: '存量授信', creditLimit: 5000, usedBalance: 3800, standardTypes: ['年度评级','授信续期','还款付息','贷后检查'], note: '高新技术成长型客户，同步推进授信年审及季度贷后检查' },
+      { id: 'c6', code: 'KH-0006', name: '某交通投资集团（示例）', category: '大客户中心挂钩', leadOwner: '张中阳', status: '存量授信', creditLimit: 20000, usedBalance: 14500, standardTypes: ['年度评级','授信续期','还款付息','五级分类/风控'], note: '省属基建平台客户，大客户中心统筹年度评级复核' },
+      { id: 'c7', code: 'KH-0007', name: '某现代物流园区公司（示例）', category: '自有信贷客户', leadOwner: '刘鹏', status: '存量授信', creditLimit: 8000, usedBalance: 6200, standardTypes: ['押品重评','抵押/保险/年检','还款付息','贷后检查'], note: '商业地产抵押类客户，重点跟踪年度押品重估与续保' },
+      { id: 'c8', code: 'KH-0008', name: '某机电设备制造厂（示例）', category: '票据客户', leadOwner: '吴春琼', status: '票据活跃', creditLimit: 8000, usedBalance: 6800, standardTypes: ['票据准入','贴现出账','资料归档'], note: '年末商票保贴与银票批量贴现重点客户' },
+      { id: 'c9', code: 'KH-0009', name: '某新能源光伏配套企业（示例）', category: '新客户进展', leadOwner: '张中阳', status: '储备新客', creditLimit: 10000, usedBalance: 0, standardTypes: ['开户与尽调','新客申报投放'], note: '年末冲刺重点新拓项目贷客户，尚处于申报审批阶段' },
+      { id: 'c10', code: 'KH-0010', name: '某食品加工龙头企业（示例）', category: '新客户进展', leadOwner: '刘鹏', status: '储备新客', creditLimit: 5000, usedBalance: 0, standardTypes: ['开户与尽调','新客申报投放'], note: '首贷重点储备客户，正在推进对公基本户开立及现场尽调' }
+    ];
+  }
+
+  function getDefaultTasks() {
+    return [
+      { id: 'BG-0001', customerId: 'c1', category: '大客户中心挂钩', owner: '王子民', type: '还款付息', company: '昆明某省属建工集团（示例）', project: '四季度流动资金贷款结息及本金归还', startDate: '2026-12-01', dueDate: '2026-12-20', expectedDate: '2026-12-18', stage: '放款/出账准备', progress: 75, amount: 4200, cycle: '每季(+3月)', checks: buildChecks('还款付息', 3), note: '到期日为周日，务必12月18日周五前核实备付资金' },
+      { id: 'BG-0002', customerId: 'c2', category: '自有信贷客户', owner: '王思威', type: '还款付息', company: '某有色金属加工企业（示例）', project: '年末贷款本息到期续作及结息核对', startDate: '2026-12-01', dueDate: '2026-12-18', expectedDate: '2026-12-18', stage: '放款/出账准备', progress: 75, amount: 2800, cycle: '每季(+3月)', checks: buildChecks('还款付息', 3), note: '已确认资金17日到位，周五上午盯紧扣款' },
+      { id: 'BG-0003', customerId: 'c3', category: '大客户中心挂钩', owner: '罗俊青', type: '还款付息', company: '某省属文旅控股集团（示例）', project: '固定资产贷款按季结息提醒', startDate: '2026-12-05', dueDate: '2026-12-20', expectedDate: '2026-12-18', stage: '放款/出账准备', progress: 75, amount: 1420, cycle: '每季(+3月)', checks: buildChecks('还款付息', 3), note: '撞周日，需提前至周五前完成资金划转确认' },
+      { id: 'BG-0004', customerId: 'c4', category: '票据客户', owner: '王子民', type: '资料归档', company: '某建材贸易有限公司（示例）', project: '银票贴现贸易背景增值税发票补齐归档', startDate: '2026-12-08', dueDate: '2026-12-20', expectedDate: '2026-12-19', stage: '待资料归档', progress: 75, amount: 3500, cycle: '无（一次性）', checks: buildChecks('资料归档', 3), note: '已贴现出账，剩余2张发票待客户周五前送达' },
+      { id: 'BG-0005', customerId: 'c5', category: '自有信贷客户', owner: '吴春琼', type: '授信续期', company: '某生物医药科技公司（示例）', project: '综合授信额度年审及续期申报', startDate: '2026-11-25', dueDate: '2026-12-24', expectedDate: '2026-12-23', stage: '审查审批', progress: 50, amount: 5000, cycle: '每年(+12月)', checks: buildChecks('授信续期', 2), note: '已上会待批复，重点跟踪审批进度' },
+      { id: 'BG-0006', customerId: 'c6', category: '大客户中心挂钩', owner: '张中阳', type: '年度评级', company: '某交通投资集团（示例）', project: '2026年度客户信用等级复评', startDate: '2026-12-01', dueDate: '2026-12-28', expectedDate: '2026-12-26', stage: '资料收集', progress: 25, amount: 8000, cycle: '每年(+12月)', checks: buildChecks('年度评级', 1), note: '最新审计报告已收齐，待大客户中心复核' },
+      { id: 'BG-0007', customerId: 'c7', category: '自有信贷客户', owner: '刘鹏', type: '押品重评', company: '某现代物流园区公司（示例）', project: '抵押商业地产年度价值重估', startDate: '2026-12-02', dueDate: '2026-12-29', expectedDate: '2026-12-28', stage: '尽调核查', progress: 50, amount: 6200, cycle: '每年(+12月)', checks: buildChecks('押品重评', 2), note: '评估公司已完成现场查勘，待出正式重评报告' },
+      { id: 'BG-0008', customerId: 'c8', category: '票据客户', owner: '吴春琼', type: '贴现出账', company: '某机电设备制造厂（示例）', project: '年末商票保贴及银票批量贴现', startDate: '2026-12-12', dueDate: '2026-12-22', expectedDate: '2026-12-21', stage: '审查审批', progress: 75, amount: 6800, cycle: '无（一次性）', checks: buildChecks('贴现出账', 3), note: '利率已审批通过，预计下周一出账' },
+      { id: 'BG-0009', customerId: 'c9', category: '新客户进展', owner: '张中阳', type: '新客申报投放', company: '某新能源光伏配套企业（示例）', project: '新拓重点客户首笔项目贷款申报', startDate: '2026-11-20', dueDate: '2026-12-30', expectedDate: '2026-12-29', stage: '审查审批', progress: 50, amount: 10000, cycle: '无（一次性）', checks: buildChecks('新客申报投放', 2), note: '年末冲刺重点新客，担保条件落实中' },
+      { id: 'BG-0010', customerId: 'c10', category: '新客户进展', owner: '刘鹏', type: '开户与尽调', company: '某食品加工龙头企业（示例）', project: '对公基本户开立及首贷现场尽调', startDate: '2026-12-10', dueDate: '2026-12-26', expectedDate: '2026-12-25', stage: '尽调核查', progress: 25, amount: 5000, cycle: '无（一次性）', checks: buildChecks('开户与尽调', 1), note: '已完成场地核实，下周提交初筛方案' },
+      { id: 'BG-0011', customerId: 'c1', category: '大客户中心挂钩', owner: '王子民', type: '年度评级', company: '昆明某省属建工集团（示例）', project: '2026年度大客户中心信用等级年审复评', startDate: '2026-12-01', dueDate: '2026-12-25', expectedDate: '2026-12-24', stage: '尽调核查', progress: 50, amount: 0, cycle: '每年(+12月)', checks: buildChecks('年度评级', 2), note: '同户多事示范：客户总授信在主档去重统计，本任务仅跟踪年度评级' },
+      { id: 'BG-0012', customerId: 'c1', category: '大客户中心挂钩', owner: '刘鹏', type: '押品重评', company: '昆明某省属建工集团（示例）', project: '总部办公楼抵押物年度重估（协办跟进评估机构）', startDate: '2026-12-03', dueDate: '2026-12-27', expectedDate: '2026-12-25', stage: '尽调核查', progress: 50, amount: 0, cycle: '每年(+12月)', checks: buildChecks('押品重评', 2), note: '主办王子民/经办刘鹏协同示例；到期日周日已自动提前至12/25周五' },
+      { id: 'BG-0013', customerId: 'c1', category: '大客户中心挂钩', owner: '王子民', type: '授信续期', company: '昆明某省属建工集团（示例）', project: '四季度流贷3000万提款放款及授信额度续用', startDate: '2026-12-10', dueDate: '2026-12-22', expectedDate: '2026-12-21', stage: '放款/出账准备', progress: 75, amount: 3000, cycle: '无（一次性）', checks: buildChecks('授信续期', 3), note: '单笔拟放款出账发生额3000万元，7日临期重点盯办' },
+      { id: 'BG-0014', customerId: 'c5', category: '自有信贷客户', owner: '吴春琼', type: '贷后检查', company: '某生物医药科技公司（示例）', project: '四季度现场贷后检查及资金回单核验', startDate: '2026-12-05', dueDate: '2026-12-19', expectedDate: '2026-12-18', stage: '尽调核查', progress: 50, amount: 0, cycle: '每季(+3月)', checks: buildChecks('贷后检查', 2), note: '同户多事示范；到期日周六已自动提前至12/18周五' }
+    ];
+  }
+
+  let customers = [];
+  let tasks = [];
+  let members = [];
+  let currentView = 'overview';
+  let ganttDays = 30;
+  let overviewGanttDays = 21;
+  let rightChartDim = 'category';
+  let privacyMask = false;
+  let custOnlyRisk = false;
+  let confirmCallback = null;
+  let recurTaskId = null;
+  let modalChecks = [];
+  let clockTimer = null;
+  let deferredInstallPrompt = null;
+
+  function parseDate(str) {
+    const [y, m, d] = str.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+  function formatDate(dt) {
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  }
+  function addDays(dateStr, days) {
+    const dt = parseDate(dateStr);
+    dt.setDate(dt.getDate() + days);
+    return formatDate(dt);
+  }
+  function addMonths(dateStr, months) {
+    const dt = parseDate(dateStr);
+    const origDay = dt.getDate();
+    dt.setMonth(dt.getMonth() + months);
+    if (dt.getDate() !== origDay) dt.setDate(0);
+    return formatDate(dt);
+  }
+  function diffDays(aStr, bStr) {
+    return Math.round((parseDate(bStr) - parseDate(aStr)) / 86400000);
+  }
+  function getWeekdayCN(str) {
+    return ['周日','周一','周二','周三','周四','周五','周六'][parseDate(str).getDay()];
+  }
+  function getWeekendHolidayInfo(dateStr) {
+    const dt = parseDate(dateStr);
+    const day = dt.getDay();
+    const hol = HOLIDAYS[dateStr];
+    if (hol) {
+      const adv = new Date(dt); adv.setDate(adv.getDate() - 2);
+      return { isNonWorkday: true, label: hol, suggestDate: formatDate(adv) };
+    }
+    if (day === 0 || day === 6) {
+      const adv = new Date(dt); adv.setDate(adv.getDate() - (day === 0 ? 2 : 1));
+      return { isNonWorkday: true, label: day === 0 ? '周日' : '周六', suggestDate: formatDate(adv) };
+    }
+    return { isNonWorkday: false, label: getWeekdayCN(dateStr), suggestDate: dateStr };
+  }
+
+  function analyzeTask(t) {
+    const isDone = t.stage === '已办结' || t.stage === '已完成' || Number(t.progress) >= 100;
+    const nonWork = getWeekendHolidayInfo(t.dueDate);
+    const effectiveDue = nonWork.suggestDate;
+    const daysLeft = diffDays(TODAY_STR, effectiveDue);
+    const isDelayRisk = !isDone && t.expectedDate && diffDays(t.dueDate, t.expectedDate) > 0;
+    const isOverdue = !isDone && daysLeft < 0;
+    const isWeekendAlert = !isDone && nonWork.isNonWorkday && daysLeft <= 7;
+    const isUrgent = !isDone && daysLeft <= 7;
+    let levelText = '🟢 正常推进';
+    if (isDone) levelText = '✅ 已办结';
+    else if (isOverdue) levelText = '🔴 已逾期';
+    else if (isWeekendAlert) levelText = '🟠 撞周末须提前';
+    else if (isDelayRisk) levelText = '🔴 预计超期';
+    else if (isUrgent) levelText = '🟡 7日临期加急';
+    return { isDone, effectiveDue, daysLeft, nonWork, isDelayRisk, isOverdue, isWeekendAlert, isUrgent, levelText };
+  }
+
+  function getCustomerById(cid, fallbackName) {
+    return customers.find(c => c.id === cid) || customers.find(c => c.name === fallbackName) || null;
+  }
+
+  function analyzeCustomer(c) {
+    const linked = tasks.filter(t => t.customerId === c.id || (!t.customerId && t.company === c.name));
+    const active = linked.filter(t => !analyzeTask(t).isDone);
+    const infos = active.map(t => ({ t, info: analyzeTask(t) }));
+    const avgProg = active.length ? Math.round(active.reduce((s, t) => s + Number(t.progress), 0) / active.length) : (linked.length ? 100 : 0);
+    const earliest = infos.length ? infos.map(x => x.info.effectiveDue).sort()[0] : '-';
+    const hasOver = infos.some(x => x.info.isOverdue || x.info.isDelayRisk);
+    const hasWk = infos.some(x => x.info.isWeekendAlert);
+    const hasUrgent = infos.some(x => x.info.isUrgent);
+    let light = '🟢 正常推进', lightClass = 'tag-ok', hasRisk = false;
+    if (linked.length > 0 && active.length === 0) { light = '✅ 全部办结'; lightClass = 'tag-ok'; }
+    else if (hasOver) { light = '🔴 存在逾期/超期'; lightClass = 'tag-warn'; hasRisk = true; }
+    else if (hasWk) { light = '🟠 存在撞周末项'; lightClass = 'tag-gold'; hasRisk = true; }
+    else if (hasUrgent) { light = '🟡 存在7日临期'; lightClass = 'tag-gold'; hasRisk = true; }
+    return { linked, active, avgProg, earliest, light, lightClass, hasRisk };
+  }
+
+  function maskCompany(name, forceMask) {
+    const doMask = (typeof forceMask === 'boolean') ? forceMask : privacyMask;
+    if (!doMask || !name) return name || '';
+    const clean = name.replace('（示例）', '');
+    return clean.length <= 2 ? clean[0] + '**' : clean.slice(0, 2) + '***' + clean.slice(-2);
+  }
+  function maskAmount(val, prefix) {
+    if (!Number(val)) return '<span style="color:var(--text-muted);">-</span>';
+    if (privacyMask) return `<span style="color:var(--text-muted);">${prefix || ''}***万</span>`;
+    return `${prefix ? `<span style="font-size:10.5px;color:var(--text-muted);">${prefix}</span>` : ''}<b class="num">${Number(val).toLocaleString()}万</b>`;
+  }
+
+  function loadState() {
+    try {
+      const sc = localStorage.getItem(STORAGE_CUSTOMERS);
+      const st = localStorage.getItem(STORAGE_TASKS);
+      const sm = localStorage.getItem(STORAGE_MEMBERS);
+      const th = localStorage.getItem(STORAGE_THEME);
+      customers = sc ? JSON.parse(sc) : getDefaultCustomers();
+      tasks = st ? JSON.parse(st) : getDefaultTasks();
+      members = sm ? JSON.parse(sm) : [...DEFAULT_MEMBERS];
+      if (th === 'light' || th === 'dark') document.documentElement.setAttribute('data-theme', th);
+    } catch (e) {
+      customers = getDefaultCustomers();
+      tasks = getDefaultTasks();
+      members = [...DEFAULT_MEMBERS];
+    }
+  }
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_CUSTOMERS, JSON.stringify(customers));
+      localStorage.setItem(STORAGE_TASKS, JSON.stringify(tasks));
+      localStorage.setItem(STORAGE_MEMBERS, JSON.stringify(members));
+    } catch (e) {}
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(el._timer);
+    el._timer = setTimeout(() => el.classList.remove('show'), 2500);
+  }
+  function escapeHtml(str) {
+    return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function startClock() {
+    if (clockTimer) clearInterval(clockTimer);
+    document.getElementById('todayDisplay').textContent = `基准日：${TODAY_STR}（${getWeekdayCN(TODAY_STR)}）`;
+    const update = () => {
+      const now = new Date();
+      document.getElementById('liveClock').textContent =
+        `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+    };
+    update();
+    clockTimer = setInterval(update, 1000);
+    document.getElementById('yearEndDays').textContent = Math.max(0, diffDays(TODAY_STR, '2026-12-31'));
+  }
+
+  function getFilteredTasks() {
+    const cat = document.getElementById('filterCategory').value;
+    const owner = document.getElementById('filterOwner').value;
+    const type = document.getElementById('filterType').value;
+    const risk = document.getElementById('filterRisk').value;
+    const kw = document.getElementById('filterSearch').value.trim().toLowerCase();
+
+    return tasks.filter(t => {
+      const cust = getCustomerById(t.customerId, t.company);
+      if (cat !== 'all' && t.category !== cat) return false;
+      if (owner !== 'all' && t.owner !== owner && (!cust || cust.leadOwner !== owner)) return false;
+      if (type !== 'all' && t.type !== type) return false;
+      const info = analyzeTask(t);
+      if (risk === 'urgent' && !info.isUrgent) return false;
+      if (risk === 'weekend' && !(info.nonWork.isNonWorkday && !info.isDone)) return false;
+      if (risk === 'delay' && !info.isDelayRisk) return false;
+      if (risk === 'active' && info.isDone) return false;
+      if (risk === 'done' && !info.isDone) return false;
+      if (kw) {
+        const hay = `${t.id} ${t.category} ${t.owner} ${cust ? cust.leadOwner : ''} ${t.type} ${t.company} ${t.project} ${t.stage} ${t.note}`.toLowerCase();
+        if (!hay.includes(kw)) return false;
+      }
+      return true;
+    }).sort((a, b) => {
+      const aDone = analyzeTask(a).isDone ? 1 : 0;
+      const bDone = analyzeTask(b).isDone ? 1 : 0;
+      if (aDone !== bDone) return aDone - bDone;
+      return analyzeTask(a).daysLeft - analyzeTask(b).daysLeft;
+    });
+  }
+
+  function getFilteredCustomers() {
+    const cat = document.getElementById('filterCategory').value;
+    const owner = document.getElementById('filterOwner').value;
+    const type = document.getElementById('filterType').value;
+    const kw = document.getElementById('filterSearch').value.trim().toLowerCase();
+
+    return customers.filter(c => {
+      const st = analyzeCustomer(c);
+      if (cat !== 'all' && c.category !== cat) return false;
+      if (owner !== 'all' && c.leadOwner !== owner && !st.linked.some(t => t.owner === owner)) return false;
+      if (type !== 'all' && !c.standardTypes.includes(type) && !st.linked.some(t => t.type === type)) return false;
+      if (custOnlyRisk && !st.hasRisk) return false;
+      if (kw) {
+        const hay = `${c.code} ${c.name} ${c.category} ${c.leadOwner} ${c.note} ${st.linked.map(t => t.type + ' ' + t.project + ' ' + t.owner).join(' ')}`.toLowerCase();
+        if (!hay.includes(kw)) return false;
+      }
+      return true;
+    });
+  }
+
+  function populateSelects() {
+    const set = new Set(members);
+    tasks.forEach(t => { if (t.owner) set.add(t.owner); });
+    customers.forEach(c => { if (c.leadOwner) set.add(c.leadOwner); });
+    const allOwners = Array.from(set);
+    const filterSel = document.getElementById('filterOwner');
+    const prevVal = filterSel.value || 'all';
+    filterSel.innerHTML = `<option value="all">全部经理（${allOwners.length}人）</option>` +
+      allOwners.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
+    if (allOwners.includes(prevVal) || prevVal === 'all') filterSel.value = prevVal;
+
+    const ownerOpts = allOwners.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
+    document.getElementById('fOwner').innerHTML = ownerOpts;
+    document.getElementById('cLeadOwner').innerHTML = ownerOpts;
+
+    const custSel = document.getElementById('fCustomerId');
+    custSel.innerHTML = customers.map(c =>
+      `<option value="${c.id}">${escapeHtml(c.code)} · ${escapeHtml(maskCompany(c.name))}（主办:${escapeHtml(c.leadOwner)}）</option>`
+    ).join('');
+  }
+
+  function renderAlertStrip() {
+    const alerts = tasks.map(t => ({ t, info: analyzeTask(t) }))
+      .filter(x => !x.info.isDone && (x.info.isUrgent || x.info.nonWork.isNonWorkday || x.info.isDelayRisk))
+      .sort((a, b) => a.info.daysLeft - b.info.daysLeft);
+
+    const badge = document.getElementById('alertCountBadge');
+    const box = document.getElementById('alertItems');
+    if (!alerts.length) {
+      badge.textContent = '进度正常';
+      badge.style.background = 'var(--success)';
+      box.innerHTML = '<span>当前无 7 日临期、撞周末或预计超期风险。</span>';
+      return;
+    }
+    badge.textContent = `临期预警 ${alerts.length} 项`;
+    badge.style.background = 'var(--danger)';
+    box.innerHTML = alerts.slice(0, 4).map(({ t, info }) => {
+      let tag = info.isOverdue ? `逾期${Math.abs(info.daysLeft)}天`
+        : (info.nonWork.isNonWorkday ? `撞${info.nonWork.label}·提前至${info.nonWork.suggestDate.slice(5)}`
+        : (info.isDelayRisk ? '预计延误' : `剩${info.daysLeft}天`));
+      return `<span class="alert-chip" data-edit="${t.id}"><b>${escapeHtml(t.owner)}</b> · ${escapeHtml(maskCompany(t.company))}（${escapeHtml(t.type)}）<span style="color:var(--danger);font-weight:700;margin-left:3px;">${tag}</span></span>`;
+    }).join('') + (alerts.length > 4 ? `<span style="color:var(--text-secondary);align-self:center;">等 ${alerts.length} 项</span>` : '');
+  }
+
+  function renderKPIs() {
+    const total = tasks.length;
+    let urgentCnt = 0, weekendCnt = 0, doneCnt = 0, progSum = 0;
+    let repayAmt = 0, repayCnt = 0, billAmt = 0;
+    const totalCredit = customers.reduce((s, c) => s + (Number(c.creditLimit) || 0), 0);
+    const totalUsed = customers.reduce((s, c) => s + (Number(c.usedBalance) || 0), 0);
+    const riskCustCnt = customers.filter(c => analyzeCustomer(c).hasRisk).length;
+
+    tasks.forEach(t => {
+      const info = analyzeTask(t);
+      progSum += Number(t.progress) || 0;
+      if (info.isDone) doneCnt++;
+      if (info.isUrgent) urgentCnt++;
+      if (!info.isDone && info.nonWork.isNonWorkday) weekendCnt++;
+      if (t.type === '还款付息' && !info.isDone) { repayCnt++; repayAmt += Number(t.amount) || 0; }
+      if (t.category === '票据客户') { billAmt += Number(t.amount) || 0; }
+    });
+    const avgProg = total ? Math.round(progSum / total) : 0;
+    document.getElementById('overallBuildPct').textContent = `整体进度 ${avgProg}%`;
+
+    const cards = [
+      { label: '在办 / 总任务数', value: `${total - doneCnt} / ${total}`, foot: `已办结 ${doneCnt} · 均进度 ${avgProg}%`, color: 'var(--accent)', action: 'reset' },
+      { label: '7日临期加急预警', value: urgentCnt, foot: `涉及 ${riskCustCnt} 户预警客户（去重）`, color: 'var(--danger)', action: 'urgent' },
+      { label: '撞周末需提前', value: weekendCnt, foot: '自动提前至周五前对接', color: 'var(--gold)', action: 'weekend' },
+      { label: '待还款付息(万)', value: privacyMask ? '***万' : repayAmt.toLocaleString(), foot: `共 ${repayCnt} 笔未结清节点`, color: 'var(--purple)', action: 'repay' },
+      { label: '票据贴现规模(万)', value: privacyMask ? '***万' : billAmt.toLocaleString(), foot: `含贴现与贸易背景归档`, color: '#fb923c', action: 'bill' },
+      { label: '在管客户授信(万·去重)', value: privacyMask ? '***万' : totalCredit.toLocaleString(), foot: privacyMask ? `${customers.length} 户` : `${customers.length} 户 · 用信 ${totalUsed.toLocaleString()}万`, color: 'var(--success)', action: 'customers' }
+    ];
+
+    document.getElementById('kpiGrid').innerHTML = cards.map(c => `
+      <div class="kpi-card" style="--kpi-color:${c.color}" data-kpi-action="${c.action}">
+        <div class="kpi-label">${c.label}</div>
+        <div class="kpi-value num" style="color:${c.color}">${c.value}</div>
+        <div class="kpi-foot">${c.foot}</div>
+      </div>
+    `).join('');
+  }
+
+  function renderSectionTowers() {
+    const activeCat = document.getElementById('filterCategory').value;
+    document.getElementById('catBar').innerHTML = Object.keys(CATEGORY_META).map(cat => {
+      const meta = CATEGORY_META[cat];
+      const list = tasks.filter(t => t.category === cat);
+      const custCnt = customers.filter(c => c.category === cat).length;
+      const urgentCnt = list.filter(t => analyzeTask(t).isUrgent).length;
+      const avg = list.length ? Math.round(list.reduce((s, t) => s + Number(t.progress), 0) / list.length) : 0;
+      const sumCredit = customers.filter(c => c.category === cat).reduce((s, c) => s + (Number(c.creditLimit) || 0), 0);
+
+      return `
+        <div class="tower-card ${activeCat === cat ? 'active' : ''}" style="--cat-color:${meta.color}" data-cat-pick="${cat}">
+          <div class="tower-head">
+            <span class="tower-code">${meta.code} · ${custCnt}户</span>
+            <span class="badge ${urgentCnt ? 'tag-warn' : 'tag-ok'}">${urgentCnt ? `预警 ${urgentCnt}` : `正常`}</span>
+          </div>
+          <div class="tower-name">${cat}</div>
+          <div class="building-visual">
+            <div class="floor-stack"><div class="floor-fill" style="height:${Math.max(8, avg)}%;"></div></div>
+            <div class="tower-stats">
+              <div class="tower-pct num">${avg}%</div>
+              <div class="tower-meta">${list.length} 项任务</div>
+              <div class="tower-meta" style="color:${meta.color};font-weight:700;">${privacyMask ? '***万' : `授信 ${sumCredit.toLocaleString()}万`}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderCrewList() {
+    document.getElementById('crewList').innerHTML = members.map(m => {
+      const list = tasks.filter(t => t.owner === m);
+      const urgent = list.filter(t => analyzeTask(t).isUrgent).length;
+      const done = list.filter(t => analyzeTask(t).isDone).length;
+      const avg = list.length ? Math.round(list.reduce((s, t) => s + Number(t.progress), 0) / list.length) : 0;
+      return `
+        <div class="crew-row" data-owner-pick="${escapeHtml(m)}">
+          <div class="crew-top">
+            <span class="crew-name">${escapeHtml(m)}</span>
+            <span class="badge ${urgent ? 'tag-warn' : 'tag-ok'}">${urgent ? `临期 ${urgent}` : '平稳'}</span>
+          </div>
+          <div class="crew-bar-track"><div class="crew-bar-fill" style="width:${avg}%;"></div></div>
+          <div class="crew-foot">
+            <span>在办 ${list.length - done} · 办结 ${done}</span>
+            <b class="num" style="color:var(--accent);">${avg}%</b>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderSafetyList() {
+    const alerts = tasks.map(t => ({ t, info: analyzeTask(t) }))
+      .filter(x => !x.info.isDone && (x.info.isUrgent || x.info.nonWork.isNonWorkday || x.info.isDelayRisk))
+      .sort((a, b) => a.info.daysLeft - b.info.daysLeft);
+
+    const box = document.getElementById('safetyList');
+    if (!alerts.length) {
+      box.innerHTML = `<div class="empty-state">当前无临期或撞周末督办事项。</div>`;
+      return;
+    }
+    box.innerHTML = alerts.map(({ t, info }) => {
+      const isRed = info.isOverdue || info.daysLeft <= 3 || info.isDelayRisk;
+      return `
+        <div class="safety-item ${isRed ? '' : 'warn-gold'}" data-edit="${t.id}">
+          <div class="safety-top">
+            <span>${escapeHtml(maskCompany(t.company))}</span>
+            <span class="badge ${isRed ? 'tag-warn' : 'tag-gold'}">${info.levelText.replace(/^[^\s]+\s*/, '')}</span>
+          </div>
+          <div class="safety-sub">${escapeHtml(t.owner)} · ${escapeHtml(t.type)} · 进度 ${t.progress}%</div>
+          <div class="safety-tag-row">
+            <span class="badge tag-muted">止 ${t.dueDate.slice(5)} (${getWeekdayCN(t.dueDate)})</span>
+            ${info.nonWork.isNonWorkday ? `<span class="badge tag-gold">提前至${info.effectiveDue.slice(5)}</span>` : ''}
+            ${info.isDelayRisk ? `<span class="badge tag-warn">延误${diffDays(t.dueDate, t.expectedDate)}天</span>` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function buildGanttHtml(filtered, spanDays, maxRows) {
+    if (!filtered.length) return `<div class="empty-state">当前筛选下暂无业务节点，无法绘制进度甘特图。</div>`;
+    const rowsData = maxRows ? filtered.slice(0, maxRows) : filtered;
+    const startBase = parseDate(TODAY_STR);
+    startBase.setDate(startBase.getDate() - 4);
+    const totalSpan = spanDays + 4;
+    const startStr = formatDate(startBase);
+    const todayPct = ((diffDays(startStr, TODAY_STR)) / totalSpan) * 100;
+
+    const step = spanDays <= 25 ? 2 : (spanDays <= 50 ? 3 : (spanDays <= 130 ? 8 : 30));
+    const ticks = [];
+    for (let i = 0; i < totalSpan; i += step) {
+      const d = new Date(startBase);
+      d.setDate(d.getDate() + i);
+      const dStr = formatDate(d);
+      const isWk = d.getDay() === 0 || d.getDay() === 6;
+      ticks.push({ label: spanDays >= 300 ? `${d.getFullYear().toString().slice(2)}/${String(d.getMonth()+1).padStart(2,'0')}` : dStr.slice(5), isWk: spanDays < 100 && isWk });
+    }
+
+    const headerHtml = `
+      <div class="gantt-header">
+        <div class="gantt-left-col">客户 / 经办 / 事项</div>
+        <div class="gantt-timeline-head">
+          ${ticks.map(tk => `<div class="gantt-tick ${tk.isWk ? 'weekend' : ''}">${tk.label}</div>`).join('')}
+        </div>
+      </div>
+    `;
+
+    const rowsHtml = rowsData.map(t => {
+      const info = analyzeTask(t);
+      const catMeta = CATEGORY_META[t.category] || CATEGORY_META['自有信贷客户'];
+      const sOff = diffDays(startStr, t.startDate || TODAY_STR);
+      const eOff = diffDays(startStr, t.dueDate);
+      const expOff = diffDays(startStr, t.expectedDate || t.dueDate);
+
+      const leftPct = Math.max(0, Math.min(95, (sOff / totalSpan) * 100));
+      const rightPct = Math.max(leftPct + 3, Math.min(100, (eOff / totalSpan) * 100));
+      const widthPct = Math.max(3, rightPct - leftPct);
+      const expPct = Math.max(1, Math.min(99, (expOff / totalSpan) * 100));
+
+      const barBg = info.isDone ? '#10b981' : (info.isOverdue || info.isDelayRisk ? '#ff4d6d' : (info.isWeekendAlert ? '#f59e0b' : (info.isUrgent ? '#eab308' : catMeta.color)));
+      const dotColor = info.isDelayRisk ? '#ff4d6d' : (info.isDone ? '#10b981' : '#f59e0b');
+
+      return `
+        <div class="gantt-row" data-edit="${t.id}">
+          <div class="gantt-row-info">
+            <div class="gantt-row-title">${escapeHtml(maskCompany(t.company))} · ${escapeHtml(t.type)}</div>
+            <div class="gantt-row-meta">
+              <span class="badge ${catMeta.badge}" style="padding:1px 5px;font-size:10px;">${catMeta.code}</span>
+              <span>${escapeHtml(t.owner)}</span>
+              <span style="margin-left:auto;color:${info.isUrgent ? 'var(--danger)' : 'var(--text-muted)'};font-weight:700;">
+                止${t.dueDate.slice(5)}${info.nonWork.isNonWorkday && !info.isDone ? '⚠' + info.nonWork.label : ''}
+              </span>
+            </div>
+          </div>
+          <div class="gantt-row-track">
+            <div class="gantt-today-line" style="left:${todayPct}%;"></div>
+            <div class="gantt-bar" style="left:${leftPct}%;width:${widthPct}%;border-color:${barBg};background:${barBg}26;">
+              <div class="gantt-bar-fill" style="width:${t.progress}%;background-color:${barBg};"></div>
+              <span class="gantt-bar-label">${t.progress}% · ${escapeHtml(t.stage)}</span>
+            </div>
+            <div class="gantt-expected-dot" style="left:${expPct}%;background:${dotColor};" title="预计办结：${t.expectedDate}"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    return `
+      <div class="gantt-grid">
+        ${headerHtml}
+        <div style="position:relative;">
+          <div class="gantt-today-tag" style="left:calc(245px + (100% - 245px) * ${todayPct / 100});z-index:6;">今日 ${TODAY_STR.slice(5)}</div>
+          ${rowsHtml}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderTypeChart() {
+    const isCat = rightChartDim === 'category';
+    document.getElementById('rightChartTitle').textContent = isCat ? '四大业务条线分布' : '12类信贷事项分布';
+    const metaMap = isCat ? CATEGORY_META : TYPE_META;
+    const counts = Object.keys(metaMap).map(k => {
+      const list = tasks.filter(t => (isCat ? t.category : t.type) === k);
+      return { key: k, count: list.length, color: metaMap[k].color, badge: metaMap[k].badge };
+    }).filter(x => isCat || x.count > 0);
+
+    const total = tasks.length || 1;
+    const size = 166, cx = 83, cy = 83, r = 56, strokeW = 18, circ = 2 * Math.PI * r;
+    let offset = 0, arcs = '';
+    counts.forEach(c => {
+      if (!c.count) return;
+      const dash = (c.count / total) * circ;
+      const attr = isCat ? `data-cat-pick="${c.key}"` : `data-type-click="${c.key}"`;
+      arcs += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${c.color}" stroke-width="${strokeW}"
+        stroke-dasharray="${dash} ${circ - dash}" stroke-dashoffset="${-offset}"
+        transform="rotate(-90 ${cx} ${cy})" style="cursor:pointer;" ${attr}/>`;
+      offset += dash;
+    });
+
+    const barsHtml = counts.slice(0, 7).map(c => {
+      const pct = Math.round((c.count / total) * 100);
+      const attr = isCat ? `data-cat-pick="${c.key}"` : `data-type-click="${c.key}"`;
+      return `
+        <div style="display:flex;align-items:center;gap:7px;margin-bottom:7px;cursor:pointer;" ${attr}>
+          <span class="badge ${c.badge}" style="min-width:${isCat ? '90px' : '78px'};justify-content:center;">${c.key}</span>
+          <div class="prog-track" style="height:6px;"><div class="prog-fill" style="width:${pct}%;background:${c.color};"></div></div>
+          <span class="num" style="font-size:11px;font-weight:700;min-width:48px;text-align:right;">${c.count}(${pct}%)</span>
+        </div>
+      `;
+    }).join('');
+
+    document.getElementById('chartTypes').innerHTML = `
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;">
+        <svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" style="flex-shrink:0;">
+          <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(148,163,184,0.14)" stroke-width="${strokeW}"/>
+          ${arcs}
+          <text x="${cx}" y="${cy - 3}" text-anchor="middle" font-size="22" font-weight="800" fill="var(--text-primary)">${tasks.length}</text>
+          <text x="${cx}" y="${cy + 14}" text-anchor="middle" font-size="10.5" fill="var(--text-secondary)">总任务节点</text>
+        </svg>
+        <div style="flex:1;min-width:180px;">${barsHtml}</div>
+      </div>
+    `;
+    document.getElementById('typeLegend').innerHTML = counts.map(c => {
+      const attr = isCat ? `data-cat-pick="${c.key}"` : `data-type-click="${c.key}"`;
+      return `<span class="legend-item" ${attr}><span class="legend-swatch" style="background:${c.color};"></span>${c.key}:${c.count}</span>`;
+    }).join('');
+  }
+
+  function renderCustomerPanorama() {
+    const totalCust = customers.length;
+    const riskCust = customers.filter(c => analyzeCustomer(c).hasRisk).length;
+    const sumCredit = customers.reduce((s, c) => s + (Number(c.creditLimit) || 0), 0);
+    const sumUsed = customers.reduce((s, c) => s + (Number(c.usedBalance) || 0), 0);
+
+    document.getElementById('custKpiGrid').innerHTML = [
+      { label: '在管客户总数（一户一档）', value: `${totalCust} 户`, color: 'var(--accent)' },
+      { label: '存在预警客户（按户去重）', value: `${riskCust} 户`, color: 'var(--danger)' },
+      { label: '授信总额度（万元·去重）', value: privacyMask ? '***万' : `${sumCredit.toLocaleString()} 万`, color: 'var(--purple)' },
+      { label: '当前用信余额（万元·去重）', value: privacyMask ? '***万' : `${sumUsed.toLocaleString()} 万`, color: 'var(--success)' }
+    ].map(k => `
+      <div class="kpi-card" style="--kpi-color:${k.color};cursor:default;">
+        <div class="kpi-label">${k.label}</div>
+        <div class="kpi-value num" style="color:${k.color}">${k.value}</div>
+      </div>
+    `).join('');
+
+    const list = getFilteredCustomers();
+    const grid = document.getElementById('customerGrid');
+    if (!list.length) {
+      grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">当前筛选下暂无客户主档。</div>`;
+      return;
+    }
+
+    grid.innerHTML = list.map(c => {
+      const st = analyzeCustomer(c);
+      const catMeta = CATEGORY_META[c.category] || CATEGORY_META['自有信贷客户'];
+      const sortedTasks = [...st.linked].sort((a, b) => {
+        const ad = analyzeTask(a).isDone ? 1 : 0, bd = analyzeTask(b).isDone ? 1 : 0;
+        return ad !== bd ? ad - bd : analyzeTask(a).daysLeft - analyzeTask(b).daysLeft;
+      });
+      const creditStr = privacyMask ? '***万' : `${Number(c.creditLimit || 0).toLocaleString()}万`;
+      const usedStr = privacyMask ? '***万' : `${Number(c.usedBalance || 0).toLocaleString()}万`;
+
+      return `
+        <div class="cust-card">
+          <div class="cust-head">
+            <div>
+              <div class="cust-title">${escapeHtml(maskCompany(c.name))}</div>
+              <div class="cust-meta-row">
+                <span class="badge tag-muted num">${escapeHtml(c.code)}</span>
+                <span class="badge ${catMeta.badge}">${escapeHtml(c.category)}</span>
+                <span>主办：<b>${escapeHtml(c.leadOwner)}</b></span>
+                <span class="badge tag-muted">${escapeHtml(c.status)}</span>
+              </div>
+            </div>
+            <span class="badge ${st.lightClass}">${st.light}</span>
+          </div>
+
+          <div class="cust-exposure-bar">
+            <div class="cust-exp-cell"><span>授信总额(去重)</span><b class="num" style="color:var(--purple);">${creditStr}</b></div>
+            <div class="cust-exp-cell"><span>当前用信余额</span><b class="num" style="color:var(--success);">${usedStr}</b></div>
+            <div class="cust-exp-cell"><span>在办 / 最近截止</span><b class="num" style="color:var(--accent);">${st.active.length} 项 · ${st.earliest === '-' ? '-' : st.earliest.slice(5)}</b></div>
+          </div>
+
+          <div class="prog-wrap">
+            <span style="font-size:11px;color:var(--text-secondary);">单户综合进度</span>
+            <div class="prog-track"><div class="prog-fill" style="width:${st.avgProg}%;background:${catMeta.color};"></div></div>
+            <span class="prog-num num">${st.avgProg}%</span>
+          </div>
+
+          <div class="cust-task-list">
+            ${sortedTasks.length ? sortedTasks.map(t => {
+              const info = analyzeTask(t);
+              const tMeta = TYPE_META[t.type] || TYPE_META['贷后检查'];
+              const isCoop = t.owner && t.owner !== c.leadOwner;
+              return `
+                <div class="cust-task-row">
+                  <div class="cust-task-top" data-edit="${t.id}">
+                    <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                      <span class="badge ${tMeta.badge}">${escapeHtml(t.type)}</span>
+                      <span style="font-size:12px;font-weight:700;">${escapeHtml(t.project)}</span>
+                    </div>
+                    <span class="badge ${info.isDone ? 'tag-ok' : (info.isWeekendAlert ? 'tag-gold' : (info.isUrgent ? 'tag-warn' : 'tag-muted'))}">${info.levelText.replace(/^[^\s]+\s*/, '')}</span>
+                  </div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--text-secondary);gap:6px;flex-wrap:wrap;">
+                    <span>经办：<b>${escapeHtml(t.owner)}</b>${isCoop ? ' <span class="badge tag-gold">协办</span>' : ''} · 提前至 <b class="num">${info.effectiveDue.slice(5)}</b> (${info.daysLeft >= 0 ? '剩'+info.daysLeft+'天' : '逾期'+Math.abs(info.daysLeft)+'天'})</span>
+                    <div style="display:flex;align-items:center;gap:4px;">
+                      <b class="num">${t.progress}%</b>
+                      ${!info.isDone ? `<button class="btn btn-xs" data-step="${t.id}">+25%</button>` : ''}
+                      ${!info.isDone ? `<button class="btn btn-xs btn-success" data-done="${t.id}">办结</button>` : ''}
+                      <button class="btn btn-xs" data-edit="${t.id}">SOP</button>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('') : `<div style="font-size:12px;color:var(--text-muted);text-align:center;padding:10px 0;">暂无在办任务，点击下方按钮一键派发</div>`}
+          </div>
+
+          <div class="cust-actions">
+            <button class="btn btn-xs btn-primary" data-add-task-cust="${c.id}">+ 为该户新增任务</button>
+            <button class="btn btn-xs btn-gold" data-dispatch-cust="${c.id}">⚡ 一键派发常规任务</button>
+            <button class="btn btn-xs" data-edit-cust="${c.id}" style="margin-left:auto;">编辑主档</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function buildTableHtml(list) {
+    if (!list.length) return `<div class="empty-state">当前筛选条件下暂无任务节点。</div>`;
+    return `
+      <table>
+        <thead>
+          <tr>
+            <th>编号 / 经办</th>
+            <th>条线 / 事项</th>
+            <th>所属客户 / 具体事项</th>
+            <th>到期日（提前日）</th>
+            <th>预计办结</th>
+            <th>阶段与SOP进度</th>
+            <th>单笔发生额</th>
+            <th>快捷操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${list.map(t => {
+            const info = analyzeTask(t);
+            const cust = getCustomerById(t.customerId, t.company);
+            const catMeta = CATEGORY_META[t.category] || CATEGORY_META['自有信贷客户'];
+            const typeMeta = TYPE_META[t.type] || TYPE_META['贷后检查'];
+            let dueBadge = info.isDone ? `<span class="badge tag-ok">已办结</span>`
+              : (info.isOverdue ? `<span class="badge tag-warn">逾期${Math.abs(info.daysLeft)}天</span>`
+              : (info.daysLeft <= 7 ? `<span class="badge tag-warn">剩${info.daysLeft}天</span>`
+              : `<span class="badge tag-muted">剩${info.daysLeft}天</span>`));
+            const wkTag = (!info.isDone && info.nonWork.isNonWorkday) ? `<div style="margin-top:2px;"><span class="badge tag-gold">⚠撞${info.nonWork.label}→${info.effectiveDue.slice(5)}</span></div>` : '';
+            const expTag = info.isDelayRisk ? `<div style="margin-top:2px;"><span class="badge tag-warn">延误${diffDays(t.dueDate, t.expectedDate)}天</span></div>` : '';
+            const barColor = info.isDone ? 'var(--success)' : (info.isDelayRisk || info.isOverdue ? 'var(--danger)' : catMeta.color);
+            const doneChk = Array.isArray(t.checks) ? t.checks.filter(c => c.done).length : 0;
+            const totChk = Array.isArray(t.checks) ? t.checks.length : 0;
+
+            return `
+              <tr>
+                <td>
+                  <div style="font-size:10.5px;color:var(--text-muted);" class="num">${escapeHtml(t.id)}</div>
+                  <b>${escapeHtml(t.owner)}</b>${cust && cust.leadOwner !== t.owner ? `<div style="font-size:10px;color:var(--text-muted);">主办:${escapeHtml(cust.leadOwner)}</div>` : ''}
+                </td>
+                <td>
+                  <div style="display:flex;flex-direction:column;gap:3px;align-items:flex-start;">
+                    <span class="badge ${catMeta.badge}">${catMeta.code}·${escapeHtml(t.category)}</span>
+                    <span class="badge ${typeMeta.badge}">${escapeHtml(t.type)}</span>
+                  </div>
+                </td>
+                <td>
+                  <div style="font-weight:700;">${escapeHtml(maskCompany(t.company))}</div>
+                  <div style="font-size:11px;color:var(--text-secondary);">${escapeHtml(t.project)}</div>
+                </td>
+                <td>
+                  <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+                    <b class="num">${t.dueDate}</b>${dueBadge}
+                  </div>
+                  ${wkTag}
+                </td>
+                <td><div class="num">${t.expectedDate || '-'}</div>${expTag}</td>
+                <td>
+                  <div style="font-size:10.5px;color:var(--text-secondary);margin-bottom:2px;display:flex;justify-content:space-between;">
+                    <span>${escapeHtml(t.stage)}</span>
+                    ${totChk ? `<span>SOP ${doneChk}/${totChk}</span>` : ''}
+                  </div>
+                  <div class="prog-wrap">
+                    <div class="prog-track"><div class="prog-fill" style="width:${t.progress}%;background:${barColor};"></div></div>
+                    <span class="prog-num num">${t.progress}%</span>
+                  </div>
+                </td>
+                <td>${maskAmount(t.amount, '')}</td>
+                <td>
+                  <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                    ${!info.isDone ? `<button class="btn btn-xs" data-step="${t.id}">+25%</button>` : ''}
+                    ${!info.isDone ? `<button class="btn btn-xs btn-success" data-done="${t.id}">办结</button>` : ''}
+                    <button class="btn btn-xs btn-gold" data-recur="${t.id}">排下期</button>
+                    <button class="btn btn-xs" data-edit="${t.id}">SOP</button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  function renderPeopleBoard(filtered) {
+    const grid = document.getElementById('personGrid');
+    const ownerFilter = document.getElementById('filterOwner').value;
+    const ownerList = ownerFilter === 'all' ? members : [ownerFilter];
+
+    grid.innerHTML = ownerList.map((m, idx) => {
+      const list = filtered.filter(t => t.owner === m);
+      const urgentCnt = list.filter(t => analyzeTask(t).isUrgent).length;
+      const avg = list.length ? Math.round(list.reduce((s, t) => s + Number(t.progress), 0) / list.length) : 0;
+      const bg = AVATAR_COLORS[idx % AVATAR_COLORS.length];
+
+      return `
+        <div class="person-card">
+          <div class="person-head">
+            <div class="person-id">
+              <div class="avatar" style="background:${bg};">${escapeHtml(m.slice(0,2))}</div>
+              <div>
+                <div style="font-weight:700;font-size:14px;">${escapeHtml(m)}</div>
+                <div style="font-size:11.5px;color:var(--text-secondary);">事项 ${list.length} 项 · 均进度 ${avg}%</div>
+              </div>
+            </div>
+            ${urgentCnt > 0 ? `<span class="badge tag-warn">预警 ${urgentCnt}</span>` : `<span class="badge tag-ok">进度平稳</span>`}
+          </div>
+          <div class="person-task-list">
+            ${list.length ? list.map(t => {
+              const info = analyzeTask(t);
+              const catMeta = CATEGORY_META[t.category] || CATEGORY_META['自有信贷客户'];
+              const typeMeta = TYPE_META[t.type] || TYPE_META['贷后检查'];
+              return `
+                <div class="mini-task">
+                  <div class="mini-task-top" data-edit="${t.id}">
+                    <span class="mini-task-name">${escapeHtml(maskCompany(t.company))}</span>
+                    <span class="badge ${typeMeta.badge}">${escapeHtml(t.type)}</span>
+                  </div>
+                  <div style="font-size:11.5px;color:var(--text-secondary);margin-bottom:5px;cursor:pointer;" data-edit="${t.id}">${escapeHtml(t.project)}</div>
+                  <div class="mini-task-dates">
+                    <span>止：<b class="num">${t.dueDate}</b>${info.nonWork.isNonWorkday && !info.isDone ? ` <span style="color:var(--gold)">(提前${info.effectiveDue.slice(5)})</span>` : ''}</span>
+                    <span>预计：<b class="num" style="color:${info.isDelayRisk ? 'var(--danger)' : 'inherit'}">${t.expectedDate}</b></span>
+                  </div>
+                  <div class="prog-wrap">
+                    <div class="prog-track"><div class="prog-fill" style="width:${t.progress}%;background:${info.isDone ? 'var(--success)' : catMeta.color};"></div></div>
+                    <span class="prog-num num">${t.progress}%</span>
+                  </div>
+                  <div class="mini-actions">
+                    ${!info.isDone ? `<button class="btn btn-xs" data-step="${t.id}">+25%</button>` : ''}
+                    ${!info.isDone ? `<button class="btn btn-xs btn-success" data-done="${t.id}">办结</button>` : ''}
+                    <button class="btn btn-xs btn-gold" data-recur="${t.id}">排下期</button>
+                    <button class="btn btn-xs" data-edit="${t.id}">SOP</button>
+                  </div>
+                </div>
+              `;
+            }).join('') : `<div style="font-size:12px;color:var(--text-muted);text-align:center;padding:18px 0;">暂无任务</div>`}
+          </div>
+          <button class="btn btn-sm" data-add-for="${escapeHtml(m)}" style="width:100%;">+ 为该经理新增任务</button>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderAll() {
+    populateSelects();
+    renderAlertStrip();
+    renderKPIs();
+    renderSectionTowers();
+    renderCrewList();
+    renderSafetyList();
+    const filtered = getFilteredTasks();
+    document.getElementById('overviewGanttBox').innerHTML = buildGanttHtml(filtered, overviewGanttDays, 7);
+    document.getElementById('ganttContainer').innerHTML = buildGanttHtml(filtered, ganttDays, 0);
+    document.getElementById('overviewUrgentTable').innerHTML = buildTableHtml(filtered.slice(0, 6));
+    document.getElementById('tableCountText').textContent = `当前筛选共 ${filtered.length} 条记录（总表共 ${tasks.length} 条）`;
+    document.getElementById('fullTableWrap').innerHTML = buildTableHtml(filtered);
+    renderTypeChart();
+    renderCustomerPanorama();
+    renderPeopleBoard(filtered);
+  }
+
+  function switchView(viewName) {
+    currentView = viewName;
+    document.querySelectorAll('.tab-btn, .m-nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === viewName));
+    ['overview','customers','gantt','people','table'].forEach(v => document.getElementById('view-' + v).classList.toggle('hidden', v !== viewName));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function openModal(id) { document.getElementById(id).classList.add('open'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+  function renderModalChecklist() {
+    document.getElementById('fChecklistBox').innerHTML = modalChecks.map((item, idx) => `
+      <label class="check-item ${item.done ? 'checked' : ''}">
+        <input type="checkbox" data-chk-idx="${idx}" ${item.done ? 'checked' : ''}>
+        <span>${escapeHtml(item.text)}</span>
+      </label>
+    `).join('');
+  }
+
+  function updateWeekendHint() {
+    const val = document.getElementById('fDue').value;
+    const hint = document.getElementById('fDueWeekendHint');
+    if (!val) { hint.classList.remove('show'); return; }
+    const info = getWeekendHolidayInfo(val);
+    if (info.isNonWorkday) {
+      hint.textContent = `⚠ 提醒：${val} 为${info.label}，建议提前至 ${info.suggestDate}（工作日）前对接并办结！`;
+      hint.classList.add('show');
+    } else {
+      hint.classList.remove('show');
+    }
+  }
+
+  function syncTaskCustomerHint() {
+    const cid = document.getElementById('fCustomerId').value;
+    const c = customers.find(x => x.id === cid);
+    const hint = document.getElementById('fLeadHint');
+    if (c) {
+      hint.textContent = `主档条线：${c.category} ｜ 主办客户经理：${c.leadOwner} ｜ 授信总额：${Number(c.creditLimit||0).toLocaleString()}万元`;
+    } else {
+      hint.textContent = '';
+    }
+  }
+
+  function openCustomerModal(custId) {
+    document.getElementById('custForm').reset();
+    const delBtn = document.getElementById('btnDeleteCust');
+    const types = Object.keys(TYPE_META);
+    let selectedTypes = ['年度评级','还款付息','贷后检查'];
+
+    if (custId) {
+      const c = customers.find(x => x.id === custId);
+      if (!c) return;
+      document.getElementById('custModalTitle').textContent = `编辑客户主档（${c.code}）`;
+      document.getElementById('cId').value = c.id;
+      document.getElementById('cName').value = c.name;
+      document.getElementById('cCode').value = c.code;
+      document.getElementById('cCategory').value = c.category;
+      document.getElementById('cLeadOwner').value = c.leadOwner;
+      document.getElementById('cStatus').value = c.status;
+      document.getElementById('cLimit').value = c.creditLimit || '';
+      document.getElementById('cUsed').value = c.usedBalance || '';
+      document.getElementById('cNote').value = c.note || '';
+      selectedTypes = Array.isArray(c.standardTypes) ? c.standardTypes : [];
+      delBtn.classList.remove('hidden');
+    } else {
+      document.getElementById('custModalTitle').textContent = '新增客户主档（一户一档）';
+      document.getElementById('cId').value = '';
+      document.getElementById('cCode').value = `KH-${String(customers.length + 1).padStart(4, '0')}`;
+      delBtn.classList.add('hidden');
+    }
+
+    document.getElementById('cStandardTypesBox').innerHTML = types.map(tp => `
+      <label class="multi-check-pill">
+        <input type="checkbox" value="${escapeHtml(tp)}" ${selectedTypes.includes(tp) ? 'checked' : ''}>
+        <span>${escapeHtml(tp)}</span>
+      </label>
+    `).join('');
+    openModal('custModal');
+  }
+
+  function saveCustomerFromModal() {
+    const id = document.getElementById('cId').value;
+    const name = document.getElementById('cName').value.trim();
+    const code = document.getElementById('cCode').value.trim() || `KH-${String(customers.length + 1).padStart(4, '0')}`;
+    const category = document.getElementById('cCategory').value;
+    const leadOwner = document.getElementById('cLeadOwner').value;
+    const status = document.getElementById('cStatus').value;
+    const creditLimit = Number(document.getElementById('cLimit').value) || 0;
+    const usedBalance = Number(document.getElementById('cUsed').value) || 0;
+    const note = document.getElementById('cNote').value.trim();
+    const standardTypes = Array.from(document.querySelectorAll('#cStandardTypesBox input:checked')).map(el => el.value);
+
+    if (!name) { showToast('请填写客户简称/代号'); return; }
+    if (id) {
+      const idx = customers.findIndex(c => c.id === id);
+      if (idx >= 0) {
+        customers[idx] = { id, code, name, category, leadOwner, status, creditLimit, usedBalance, standardTypes, note };
+        tasks.forEach(t => { if (t.customerId === id) { t.company = name; t.category = category; } });
+      }
+      showToast('已更新客户主档并同步关联任务');
+    } else {
+      customers.unshift({ id: 'c_' + Date.now(), code, name, category, leadOwner, status, creditLimit, usedBalance, standardTypes, note });
+      showToast('已新增客户主档');
+    }
+    saveState(); closeModal('custModal'); renderAll();
+  }
+
+  function dispatchStandardTasksForCustomer(custId) {
+    const c = customers.find(x => x.id === custId);
+    if (!c) return;
+    const types = Array.isArray(c.standardTypes) && c.standardTypes.length ? c.standardTypes : ['年度评级'];
+    const activeTypes = new Set(tasks.filter(t => (t.customerId === c.id || t.company === c.name) && !analyzeTask(t).isDone).map(t => t.type));
+    const toCreate = types.filter(tp => !activeTypes.has(tp));
+    if (!toCreate.length) {
+      showToast(`${maskCompany(c.name)} 的常规必办事项均已在办中`);
+      return;
+    }
+    toCreate.forEach((tp, idx) => {
+      const due = addDays(TODAY_STR, 14 + idx * 3);
+      const info = getWeekendHolidayInfo(due);
+      tasks.push({
+        id: `BG-${String(tasks.length + 1).padStart(4, '0')}`,
+        customerId: c.id,
+        category: c.category,
+        owner: c.leadOwner,
+        type: tp,
+        company: c.name,
+        project: `${c.name.replace('（示例）','')} · ${tp}例行办理`,
+        startDate: TODAY_STR,
+        dueDate: due,
+        expectedDate: info.suggestDate,
+        stage: '资料收集',
+        progress: 0,
+        amount: 0,
+        cycle: (TYPE_META[tp] && TYPE_META[tp].cycle) || '无（一次性）',
+        checks: buildChecks(tp, 0),
+        note: '由客户主档「一键派发常规任务」自动生成'
+      });
+    });
+    saveState(); renderAll();
+    showToast(`已为 ${maskCompany(c.name)} 派发 ${toCreate.length} 项常规任务`);
+  }
+
+  function openTaskModal(taskId, presetOwner, presetCustId) {
+    document.getElementById('taskForm').reset();
+    const delBtn = document.getElementById('btnDeleteTask');
+    if (taskId) {
+      const t = tasks.find(x => x.id === taskId);
+      if (!t) return;
+      document.getElementById('taskModalTitle').textContent = `编辑业务节点（${t.id}）`;
+      document.getElementById('fId').value = t.id;
+      const cust = getCustomerById(t.customerId, t.company);
+      if (cust) document.getElementById('fCustomerId').value = cust.id;
+      document.getElementById('fCategory').value = t.category || '自有信贷客户';
+      document.getElementById('fOwner').value = t.owner;
+      document.getElementById('fType').value = TYPE_META[t.type] ? t.type : '贷后检查';
+      document.getElementById('fCycle').value = t.cycle || '无（一次性）';
+      document.getElementById('fProject').value = t.project;
+      document.getElementById('fStart').value = t.startDate;
+      document.getElementById('fDue').value = t.dueDate;
+      document.getElementById('fExpected').value = t.expectedDate;
+      document.getElementById('fStage').value = t.stage;
+      document.getElementById('fProgress').value = t.progress;
+      document.getElementById('fProgressVal').textContent = t.progress + '%';
+      document.getElementById('fAmount').value = t.amount || '';
+      document.getElementById('fNote').value = t.note || '';
+      modalChecks = Array.isArray(t.checks) && t.checks.length
+        ? t.checks.map(c => ({ text: c.text, done: !!c.done }))
+        : buildChecks(t.type, Math.round((t.progress / 100) * 4));
+      delBtn.classList.remove('hidden');
+    } else {
+      document.getElementById('taskModalTitle').textContent = '新增对公业务节点';
+      document.getElementById('fId').value = '';
+      if (presetCustId) {
+        document.getElementById('fCustomerId').value = presetCustId;
+        const c = customers.find(x => x.id === presetCustId);
+        if (c) {
+          document.getElementById('fCategory').value = c.category;
+          document.getElementById('fOwner').value = c.leadOwner;
+        }
+      } else {
+        const firstC = customers.find(x => x.id === document.getElementById('fCustomerId').value);
+        if (firstC) {
+          document.getElementById('fCategory').value = firstC.category;
+          document.getElementById('fOwner').value = presetOwner || firstC.leadOwner;
+        }
+      }
+      if (presetOwner) document.getElementById('fOwner').value = presetOwner;
+      document.getElementById('fStart').value = TODAY_STR;
+      document.getElementById('fDue').value = addDays(TODAY_STR, 7);
+      document.getElementById('fExpected').value = addDays(TODAY_STR, 6);
+      document.getElementById('fProgress').value = 25;
+      document.getElementById('fProgressVal').textContent = '25%';
+      modalChecks = buildChecks(document.getElementById('fType').value, 1);
+      delBtn.classList.add('hidden');
+    }
+    syncTaskCustomerHint();
+    updateWeekendHint();
+    renderModalChecklist();
+    openModal('taskModal');
+  }
+
+  function saveTaskFromModal() {
+    const id = document.getElementById('fId').value;
+    const customerId = document.getElementById('fCustomerId').value;
+    const cust = customers.find(c => c.id === customerId);
+    const company = cust ? cust.name : '未指定客户';
+    const category = document.getElementById('fCategory').value;
+    const owner = document.getElementById('fOwner').value;
+    const type = document.getElementById('fType').value;
+    const cycle = document.getElementById('fCycle').value;
+    const project = document.getElementById('fProject').value.trim();
+    const startDate = document.getElementById('fStart').value || TODAY_STR;
+    const dueDate = document.getElementById('fDue').value;
+    const expectedDate = document.getElementById('fExpected').value || dueDate;
+    let stage = document.getElementById('fStage').value;
+    let progress = Number(document.getElementById('fProgress').value);
+    const amount = Number(document.getElementById('fAmount').value) || 0;
+    const note = document.getElementById('fNote').value.trim();
+
+    if (!project || !dueDate) { showToast('请填写具体事项说明及到期时间'); return; }
+    if (stage === '已办结' || stage === '已完成') progress = 100;
+    if (progress === 100) stage = '已办结';
+
+    const checksCopy = modalChecks.map(c => ({ text: c.text, done: !!c.done }));
+    if (id) {
+      const idx = tasks.findIndex(x => x.id === id);
+      if (idx >= 0) tasks[idx] = { id, customerId, category, owner, type, company, project, startDate, dueDate, expectedDate, stage, progress, amount, cycle, note, checks: checksCopy };
+      showToast('已更新业务节点与SOP进度');
+    } else {
+      const nextId = `BG-${String(tasks.length + 1).padStart(4, '0')}`;
+      tasks.push({ id: nextId, customerId, category, owner, type, company, project, startDate, dueDate, expectedDate, stage, progress, amount, cycle, note, checks: checksCopy });
+      showToast('已新增业务节点至总表');
+    }
+    saveState(); closeModal('taskModal'); renderAll();
+  }
+
+  function buildWeChatBrief(useMask) {
+    const alerts = tasks.map(t => ({ t, info: analyzeTask(t) }))
+      .filter(x => !x.info.isDone && (x.info.isUrgent || x.info.nonWork.isNonWorkday || x.info.isDelayRisk))
+      .sort((a, b) => a.info.daysLeft - b.info.daysLeft);
+    if (!alerts.length) return `【对公信贷团队每日到期预警播报｜${TODAY_STR}】\n今日无 7 日临期、撞周末或预计超期事项。`;
+
+    const byOwner = {};
+    alerts.forEach(item => { (byOwner[item.t.owner] = byOwner[item.t.owner] || []).push(item); });
+    const lines = [`【对公信贷团队·临期与撞周末督办播报｜${TODAY_STR}】`, `共 ${alerts.length} 项需重点盯办：`, ''];
+    Object.keys(byOwner).forEach(owner => {
+      lines.push(`@${owner}`);
+      byOwner[owner].forEach(({ t, info }, i) => {
+        const comp = maskCompany(t.company, useMask);
+        lines.push(`${i + 1}. ${info.levelText}｜[${t.type}] ${comp}：止${t.dueDate.slice(5)}（提前至${info.effectiveDue.slice(5)}，进度${t.progress}%）`);
+      });
+      lines.push('');
+    });
+    lines.push('请各位客户经理核对SOP节点并及时推进。');
+    return lines.join('\n');
+  }
+
+  function copyTextRobust(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => showToast('已复制催办播报')).catch(() => fallbackCopy());
+    } else { fallbackCopy(); }
+  }
+  function fallbackCopy() {
+    const ta = document.getElementById('briefText');
+    ta.focus(); ta.select();
+    try { document.execCommand('copy'); showToast('已复制催办播报'); } catch (e) { showToast('请手动全选复制'); }
+  }
+
+  const CSV_HEADERS = ['所属业务条线','负责客户经理','具体信贷事项','客户简称/代号','具体事项说明','启动日期','到期时间','预计办结时间','当前推进阶段','当前进度','涉及/贴现金额(万元)','备注'];
+  function csvEscape(v) {
+    const s = String(v == null ? '' : v);
+    return (s.includes(',') || s.includes('"') || s.includes('\n')) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function downloadFile(filename, content, mime) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+  }
+  function parseCsvText(text) {
+    const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
+    return lines.map(line => {
+      const cells = []; let cur = '', inQ = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (inQ) {
+          if (ch === '"' && line[i+1] === '"') { cur += '"'; i++; }
+          else if (ch === '"') inQ = false;
+          else cur += ch;
+        } else {
+          if (ch === '"') inQ = true;
+          else if (ch === ',') { cells.push(cur.trim()); cur = ''; }
+          else cur += ch;
+        }
+      }
+      cells.push(cur.trim());
+      return cells;
+    });
+  }
+
+  function openConfirm(title, desc, cb) {
+    document.getElementById('confirmTitle').textContent = title;
+    document.getElementById('confirmDesc').textContent = desc;
+    confirmCallback = cb;
+    openModal('confirmModal');
+  }
+
+  function checkPinGate() {
+    const savedPin = localStorage.getItem(STORAGE_PIN);
+    if (savedPin) {
+      document.getElementById('pinOverlay').classList.add('open');
+    }
+  }
+
+  function bindEvents() {
+    document.querySelectorAll('.tab-btn, .m-nav-btn').forEach(btn =>
+      btn.addEventListener('click', () => switchView(btn.dataset.view))
+    );
+    document.getElementById('btnGotoGantt').addEventListener('click', () => switchView('gantt'));
+
+    ['filterCategory','filterOwner','filterType','filterRisk'].forEach(id => document.getElementById(id).addEventListener('change', renderAll));
+    document.getElementById('filterSearch').addEventListener('input', renderAll);
+
+    document.getElementById('btnResetFilter').addEventListener('click', () => {
+      ['filterCategory','filterOwner','filterType','filterRisk'].forEach(id => document.getElementById(id).value = 'all');
+      document.getElementById('filterSearch').value = '';
+      custOnlyRisk = false;
+      renderAll();
+    });
+
+    document.getElementById('btnFilterUrgent').addEventListener('click', () => {
+      document.getElementById('filterRisk').value = 'urgent';
+      renderAll();
+      showToast('已筛选：7日内临期及逾期预警');
+    });
+
+    document.getElementById('btnCustFilterRisk').addEventListener('click', e => {
+      custOnlyRisk = !custOnlyRisk;
+      e.currentTarget.textContent = custOnlyRisk ? '显示全部客户' : '仅看预警客户';
+      renderCustomerPanorama();
+    });
+
+    document.getElementById('btnPrivacyToggle').addEventListener('click', e => {
+      privacyMask = !privacyMask;
+      e.currentTarget.textContent = privacyMask ? '脱敏投屏：开' : '脱敏投屏：关';
+      e.currentTarget.classList.toggle('btn-gold', privacyMask);
+      renderAll();
+      showToast(privacyMask ? '已开启脱敏投屏模式' : '已关闭脱敏模式');
+    });
+
+    document.getElementById('btnCopyBrief').addEventListener('click', () => {
+      document.getElementById('briefText').value = buildWeChatBrief(document.getElementById('briefMaskToggle').checked);
+      openModal('briefModal');
+    });
+    document.getElementById('briefMaskToggle').addEventListener('change', e => {
+      document.getElementById('briefText').value = buildWeChatBrief(e.target.checked);
+    });
+    document.getElementById('btnCopyBriefNow').addEventListener('click', () => copyTextRobust(document.getElementById('briefText').value));
+
+    document.getElementById('btnAddCust').addEventListener('click', () => openCustomerModal(null));
+    document.getElementById('btnAddCustInline').addEventListener('click', () => openCustomerModal(null));
+    document.getElementById('btnSaveCust').addEventListener('click', saveCustomerFromModal);
+    document.getElementById('btnDeleteCust').addEventListener('click', () => {
+      const cid = document.getElementById('cId').value;
+      closeModal('custModal');
+      openConfirm('确认删除客户主档', '删除后该客户主档将被移除（已建任务保留），是否继续？', () => {
+        customers = customers.filter(x => x.id !== cid);
+        saveState(); renderAll(); showToast('已删除客户主档');
+      });
+    });
+
+    document.getElementById('btnAddTask').addEventListener('click', () => openTaskModal(null));
+    document.getElementById('btnSaveTask').addEventListener('click', saveTaskFromModal);
+    document.getElementById('fCustomerId').addEventListener('change', () => {
+      const cid = document.getElementById('fCustomerId').value;
+      const c = customers.find(x => x.id === cid);
+      if (c && !document.getElementById('fId').value) {
+        document.getElementById('fCategory').value = c.category;
+        document.getElementById('fOwner').value = c.leadOwner;
+      }
+      syncTaskCustomerHint();
+    });
+    document.getElementById('fType').addEventListener('change', e => {
+      modalChecks = buildChecks(e.target.value, Math.round((Number(document.getElementById('fProgress').value) / 100) * 4));
+      if (!document.getElementById('fId').value && TYPE_META[e.target.value]) {
+        document.getElementById('fCycle').value = TYPE_META[e.target.value].cycle;
+      }
+      renderModalChecklist();
+    });
+    document.getElementById('fChecklistBox').addEventListener('change', e => {
+      const idx = e.target.dataset.chkIdx;
+      if (idx == null) return;
+      modalChecks[Number(idx)].done = e.target.checked;
+      const pct = Math.round((modalChecks.filter(c => c.done).length / Math.max(1, modalChecks.length)) * 100);
+      document.getElementById('fProgress').value = pct;
+      document.getElementById('fProgressVal').textContent = pct + '%';
+      if (pct === 100) document.getElementById('fStage').value = '已办结';
+      renderModalChecklist();
+    });
+    document.getElementById('fProgress').addEventListener('input', e => document.getElementById('fProgressVal').textContent = e.target.value + '%');
+    document.getElementById('fDue').addEventListener('change', updateWeekendHint);
+
+    document.getElementById('btnDeleteTask').addEventListener('click', () => {
+      const id = document.getElementById('fId').value;
+      closeModal('taskModal');
+      openConfirm('确认删除任务', '删除后该业务节点将从总表中移除，是否继续？', () => {
+        tasks = tasks.filter(x => x.id !== id);
+        saveState(); renderAll(); showToast('已删除任务节点');
+      });
+    });
+
+    document.getElementById('btnDoRecur').addEventListener('click', () => {
+      const t = tasks.find(x => x.id === recurTaskId);
+      if (!t) return;
+      const cyc = document.getElementById('recurCycle').value;
+      const months = cyc.includes('1月') ? 1 : (cyc.includes('3月') ? 3 : (cyc.includes('6月') ? 6 : 12));
+      t.progress = 100; t.stage = '已办结';
+      if (Array.isArray(t.checks)) t.checks.forEach(c => c.done = true);
+
+      const nextDue = addMonths(t.dueDate, months);
+      const nextInfo = getWeekendHolidayInfo(nextDue);
+      tasks.push({
+        id: `BG-${String(tasks.length + 1).padStart(4, '0')}`,
+        customerId: t.customerId, category: t.category, owner: t.owner, type: t.type,
+        company: t.company, project: t.project.replace('（下期）','') + '（下期）',
+        startDate: addDays(nextDue, -30), dueDate: nextDue,
+        expectedDate: nextInfo.suggestDate,
+        stage: '资料收集', progress: 0, amount: t.amount, cycle: cyc,
+        checks: buildChecks(t.type, 0),
+        note: nextInfo.isNonWorkday ? `由上期顺延生成；下期撞${nextInfo.label}，建议${nextInfo.suggestDate}前完成` : '由上期顺延生成'
+      });
+      saveState(); closeModal('recurModal'); renderAll();
+      showToast(`已办结本期并排期下期（到期 ${nextDue}）`);
+    });
+
+    document.querySelectorAll('.chart-dim-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        rightChartDim = btn.dataset.dim;
+        document.querySelectorAll('.chart-dim-btn').forEach(b => b.classList.remove('btn-primary'));
+        btn.classList.add('btn-primary');
+        renderTypeChart();
+      });
+    });
+    document.querySelectorAll('.mini-gantt-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        overviewGanttDays = Number(btn.dataset.mdays);
+        document.querySelectorAll('.mini-gantt-btn').forEach(b => b.classList.remove('btn-primary'));
+        btn.classList.add('btn-primary');
+        document.getElementById('overviewGanttBox').innerHTML = buildGanttHtml(getFilteredTasks(), overviewGanttDays, 7);
+      });
+    });
+    document.querySelectorAll('.gantt-range-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        ganttDays = Number(btn.dataset.days);
+        document.querySelectorAll('.gantt-range-btn').forEach(b => b.classList.remove('btn-primary'));
+        btn.classList.add('btn-primary');
+        document.getElementById('ganttContainer').innerHTML = buildGanttHtml(getFilteredTasks(), ganttDays, 0);
+      });
+    });
+
+    document.getElementById('btnThemeToggle').addEventListener('click', () => {
+      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      try { localStorage.setItem(STORAGE_THEME, next); } catch (e) {}
+    });
+
+    document.getElementById('btnInstallPwa').addEventListener('click', async () => {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+      } else {
+        openModal('pwaModal');
+      }
+    });
+
+    document.getElementById('btnPinToggle').addEventListener('click', () => {
+      document.getElementById('pinSetupInput').value = localStorage.getItem(STORAGE_PIN) || '';
+      openModal('pinSetupModal');
+    });
+    document.getElementById('btnSavePin').addEventListener('click', () => {
+      const val = document.getElementById('pinSetupInput').value.trim();
+      if (val) {
+        localStorage.setItem(STORAGE_PIN, val);
+        showToast('已启用锁屏口令保护');
+      } else {
+        localStorage.removeItem(STORAGE_PIN);
+        showToast('已关闭锁屏口令');
+      }
+      closeModal('pinSetupModal');
+    });
+    document.getElementById('btnUnlockPin').addEventListener('click', () => {
+      const saved = localStorage.getItem(STORAGE_PIN);
+      const input = document.getElementById('pinUnlockInput').value;
+      if (!saved || input === saved) {
+        document.getElementById('pinOverlay').classList.remove('open');
+        document.getElementById('pinErrText').textContent = '';
+        document.getElementById('pinUnlockInput').value = '';
+      } else {
+        document.getElementById('pinErrText').textContent = '口令不正确，请重试';
+      }
+    });
+
+    document.getElementById('btnBackupJson').addEventListener('click', () => openModal('backupModal'));
+    document.getElementById('btnExportJson').addEventListener('click', () => {
+      const payload = JSON.stringify({ exportedAt: new Date().toISOString(), customers, tasks, members }, null, 2);
+      downloadFile(`对公信贷指挥舱完整备份_${TODAY_STR}.json`, payload, 'application/json;charset=utf-8;');
+      showToast('已导出完整 JSON 备份');
+    });
+    document.getElementById('btnImportJson').addEventListener('click', () => {
+      const f = document.getElementById('jsonFileInput').files[0];
+      if (!f) { showToast('请选择 JSON 备份文件'); return; }
+      const r = new FileReader();
+      r.onload = ev => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (Array.isArray(data.customers) && Array.isArray(data.tasks)) {
+            customers = data.customers;
+            tasks = data.tasks;
+            if (Array.isArray(data.members) && data.members.length) members = data.members;
+            saveState(); closeModal('backupModal'); renderAll();
+            showToast(`已恢复 ${customers.length} 户客户与 ${tasks.length} 条任务`);
+          } else { showToast('备份文件格式不匹配'); }
+        } catch (err) { showToast('JSON 解析失败'); }
+      };
+      r.readAsText(f, 'utf-8');
+    });
+
+    document.getElementById('btnExportCsv').addEventListener('click', () => {
+      const rows = [CSV_HEADERS].concat(tasks.map(t => [
+        t.category, t.owner, t.type, t.company, t.project, t.startDate, t.dueDate, t.expectedDate, t.stage, t.progress, t.amount, t.note
+      ]));
+      downloadFile(`对公信贷业务进度总表_${TODAY_STR}.csv`, '\uFEFF' + rows.map(r => r.map(csvEscape).join(',')).join('\n'), 'text/csv;charset=utf-8;');
+      showToast('已导出总表 CSV');
+    });
+
+    document.getElementById('btnImportOpen').addEventListener('click', () => {
+      document.getElementById('csvFileInput').value = '';
+      document.getElementById('csvTextInput').value = '';
+      openModal('importModal');
+    });
+    document.getElementById('csvFileInput').addEventListener('change', e => {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = ev => { document.getElementById('csvTextInput').value = ev.target.result || ''; };
+      r.readAsText(f, 'utf-8');
+    });
+    document.getElementById('btnDoImport').addEventListener('click', () => {
+      const raw = document.getElementById('csvTextInput').value.trim();
+      if (!raw) { showToast('请选择 CSV 文件或粘贴内容'); return; }
+      const rows = parseCsvText(raw);
+      const hasHeader = rows[0] && (rows[0][0].includes('业务条线') || rows[0][0].includes('负责人'));
+      const imported = [];
+      for (let i = hasHeader ? 1 : 0; i < rows.length; i++) {
+        const r = rows[i]; if (r.length < 4) continue;
+        const category = CATEGORY_META[r[0]] ? r[0] : '自有信贷客户';
+        const owner = r[1] || members[0];
+        const type = TYPE_META[r[2]] ? r[2] : '贷后检查';
+        const company = r[3]; if (!company) continue;
+        let cust = customers.find(c => c.name === company);
+        if (!cust) {
+          cust = { id: 'c_imp_' + Date.now() + '_' + i, code: `KH-${String(customers.length + 1).padStart(4, '0')}`, name: company, category, leadOwner: owner, status: '存量授信', creditLimit: 0, usedBalance: 0, standardTypes: [type], note: 'CSV导入自动建档' };
+          customers.push(cust);
+        }
+        const progress = Math.max(0, Math.min(100, Number(r[9]) || 0));
+        imported.push({
+          id: `BG-${String(tasks.length + imported.length + 1).padStart(4, '0')}`,
+          customerId: cust.id, category, owner, type, company,
+          project: r[4] || '常规推进事项',
+          startDate: /^\d{4}-\d{2}-\d{2}$/.test(r[5]) ? r[5] : TODAY_STR,
+          dueDate: /^\d{4}-\d{2}-\d{2}$/.test(r[6]) ? r[6] : addDays(TODAY_STR, 10),
+          expectedDate: /^\d{4}-\d{2}-\d{2}$/.test(r[7]) ? r[7] : (r[6] || addDays(TODAY_STR, 9)),
+          stage: r[8] || '资料收集', progress, amount: Number(r[10]) || 0,
+          cycle: (TYPE_META[type] && TYPE_META[type].cycle) || '无（一次性）',
+          note: r[11] || '', checks: buildChecks(type, Math.round((progress / 100) * 4))
+        });
+      }
+      if (!imported.length) { showToast('未解析到有效记录'); return; }
+      const mode = document.getElementById('importMode').value;
+      tasks = mode === 'replace' ? imported : tasks.concat(imported);
+      saveState(); closeModal('importModal'); renderAll();
+      showToast(`已导入 ${imported.length} 条任务`);
+    });
+
+    document.getElementById('btnManageMembers').addEventListener('click', () => {
+      document.getElementById('memberTextarea').value = members.join('\n');
+      openModal('memberModal');
+    });
+    document.getElementById('btnSaveMembers').addEventListener('click', () => {
+      const list = document.getElementById('memberTextarea').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      if (!list.length) { showToast('至少保留一位成员'); return; }
+      members = Array.from(new Set(list));
+      saveState(); closeModal('memberModal'); renderAll();
+      showToast(`已更新团队名单（${members.length}人）`);
+    });
+
+    document.getElementById('btnRestoreDemo').addEventListener('click', () => {
+      openConfirm('恢复示例数据', '将重置为三表联动「一户多事」示范数据（10户客户 + 14条任务），是否继续？', () => {
+        customers = getDefaultCustomers(); tasks = getDefaultTasks(); members = [...DEFAULT_MEMBERS];
+        saveState(); renderAll(); showToast('已恢复示范数据');
+      });
+    });
+    document.getElementById('btnClearAll').addEventListener('click', () => {
+      openConfirm('清空全部任务', '将清空全部任务记录（保留客户主档），是否确认？', () => {
+        tasks = []; saveState(); renderAll(); showToast('已清空任务');
+      });
+    });
+    document.getElementById('btnConfirmOk').addEventListener('click', () => {
+      closeModal('confirmModal');
+      if (typeof confirmCallback === 'function') confirmCallback();
+      confirmCallback = null;
+    });
+
+    document.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', () => closeModal(btn.dataset.close)));
+    document.querySelectorAll('.modal-mask').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); }));
+
+    document.body.addEventListener('click', e => {
+      const stepEl = e.target.closest('[data-step]');
+      if (stepEl) {
+        const t = tasks.find(x => x.id === stepEl.dataset.step);
+        if (t) {
+          t.progress = Math.min(100, Number(t.progress) + 25);
+          if (t.progress >= 100) t.stage = '已办结';
+          if (Array.isArray(t.checks)) {
+            const targetDone = Math.round((t.progress / 100) * t.checks.length);
+            t.checks.forEach((c, i) => c.done = i < targetDone);
+          }
+          saveState(); renderAll(); showToast(`已推进至 ${t.progress}%`);
+        }
+        return;
+      }
+      const doneEl = e.target.closest('[data-done]');
+      if (doneEl) {
+        const t = tasks.find(x => x.id === doneEl.dataset.done);
+        if (t) {
+          t.progress = 100; t.stage = '已办结';
+          if (Array.isArray(t.checks)) t.checks.forEach(c => c.done = true);
+          saveState(); renderAll(); showToast(`已办结：${maskCompany(t.company)}`);
+        }
+        return;
+      }
+      const recurEl = e.target.closest('[data-recur]');
+      if (recurEl) {
+        const t = tasks.find(x => x.id === recurEl.dataset.recur);
+        if (t) {
+          recurTaskId = t.id;
+          document.getElementById('recurDesc').textContent = `将把「${maskCompany(t.company)} · ${t.type}」标记为已办结，并按周期自动生成下期节点。`;
+          document.getElementById('recurCycle').value = (t.cycle && t.cycle !== '无（一次性）') ? t.cycle : '每季(+3月)';
+          openModal('recurModal');
+        }
+        return;
+      }
+      const editEl = e.target.closest('[data-edit]');
+      if (editEl) { openTaskModal(editEl.dataset.edit); return; }
+      const addForEl = e.target.closest('[data-add-for]');
+      if (addForEl) { openTaskModal(null, addForEl.dataset.addFor); return; }
+      const addCustTaskEl = e.target.closest('[data-add-task-cust]');
+      if (addCustTaskEl) { openTaskModal(null, null, addCustTaskEl.dataset.addTaskCust); return; }
+      const dispatchEl = e.target.closest('[data-dispatch-cust]');
+      if (dispatchEl) { dispatchStandardTasksForCustomer(dispatchEl.dataset.dispatchCust); return; }
+      const editCustEl = e.target.closest('[data-edit-cust]');
+      if (editCustEl) { openCustomerModal(editCustEl.dataset.editCust); return; }
+      const ownerPick = e.target.closest('[data-owner-pick]');
+      if (ownerPick) {
+        const sel = document.getElementById('filterOwner');
+        sel.value = sel.value === ownerPick.dataset.ownerPick ? 'all' : ownerPick.dataset.ownerPick;
+        renderAll(); return;
+      }
+      const catPick = e.target.closest('[data-cat-pick]');
+      if (catPick) {
+        const sel = document.getElementById('filterCategory');
+        sel.value = sel.value === catPick.dataset.catPick ? 'all' : catPick.dataset.catPick;
+        renderAll(); return;
+      }
+      const typeClick = e.target.closest('[data-type-click]');
+      if (typeClick) {
+        const sel = document.getElementById('filterType');
+        sel.value = sel.value === typeClick.dataset.typeClick ? 'all' : typeClick.dataset.typeClick;
+        renderAll(); return;
+      }
+      const kpiCard = e.target.closest('[data-kpi-action]');
+      if (kpiCard) {
+        const act = kpiCard.dataset.kpiAction;
+        if (act === 'customers') { switchView('customers'); return; }
+        document.getElementById('filterCategory').value = 'all';
+        document.getElementById('filterType').value = 'all';
+        document.getElementById('filterRisk').value = 'all';
+        if (act === 'urgent') document.getElementById('filterRisk').value = 'urgent';
+        else if (act === 'weekend') document.getElementById('filterRisk').value = 'weekend';
+        else if (act === 'repay') { document.getElementById('filterType').value = '还款付息'; document.getElementById('filterRisk').value = 'active'; }
+        else if (act === 'bill') document.getElementById('filterCategory').value = '票据客户';
+        renderAll();
+      }
+    });
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+    });
+  }
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+
+  loadState();
+  bindEvents();
+  checkPinGate();
+  startClock();
+  renderAll();
+})();
+</script>
+</body>
+</html>
