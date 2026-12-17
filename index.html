@@ -710,7 +710,7 @@
   </div>
 
   <div class="cmd-actions">
-    <button class="btn btn-xs btn-primary hidden" id="btnSyncNow">🔄 同步飞书</button>
+    <button class="btn btn-xs btn-primary hidden" id="btnSyncNow">🔄 立即同步</button>
     <button class="btn btn-xs btn-success" id="btnInstallPwa">📱 安装到手机</button>
     <a class="btn btn-xs" href="https://my.feishu.cn/wiki/RK4OwEMAFi9doRk1CKrcF3oqnqg?table=blkDjGQnh3LksSdc" target="_blank" rel="noopener">🔗 打开飞书大屏</a>
     <button class="btn btn-xs" id="btnPrivacyToggle">脱敏投屏：关</button>
@@ -1323,9 +1323,11 @@
   const STORAGE_CLOUD_PIN = 'corp_bank_cloud_pin_v1';
 
   let cloudMode = false;
+  let cloudModeType = 'none';
   let cloudPinRequired = false;
   let cloudSopMap = {};
   let syncBusy = false;
+  let autoPollTimer = null;
 
   const DEFAULT_MEMBERS = ['王子民', '吴春琼', '张中阳', '王思威', '罗俊青', '刘鹏'];
 
@@ -1403,49 +1405,71 @@
     return json;
   }
 
-  async function loadFromFeishu(silent) {
-    if (!cloudMode) return false;
+  async function loadFromCloud(silent) {
+    if (!cloudMode) return { ok: false };
     try {
-      if (!silent) updateSyncPill('正在同步飞书多维表格...', true);
+      const label = cloudModeType === 'cloud_kv' ? '☁ 正在同步云端数据...' : '正在同步飞书多维表格...';
+      if (!silent) updateSyncPill(label, true);
       const res = await apiRequest('GET', './api/sync?action=load');
       if (Array.isArray(res.customers)) customers = res.customers;
       if (Array.isArray(res.tasks)) tasks = res.tasks;
+      if (Array.isArray(res.members) && res.members.length) members = res.members;
       if (res.sopTemplates && typeof res.sopTemplates === 'object') cloudSopMap = res.sopTemplates;
       saveState();
       renderAll();
       const nowStr = new Date().toTimeString().slice(0, 8);
-      updateSyncPill(`飞书云端实时同步 · ${nowStr}`, true);
-      return true;
+      const okLabel = cloudModeType === 'cloud_kv' ? `☁ 云端多端实时同步 · ${nowStr}` : `飞书云端实时同步 · ${nowStr}`;
+      updateSyncPill(okLabel, true);
+      return { ok: true };
     } catch (err) {
       if (err.status === 401) {
         localStorage.removeItem(STORAGE_CLOUD_PIN);
-        document.getElementById('pinOverlaySub').textContent = '请输入团队云端访问口令（同步飞书多维表格）';
+        document.getElementById('pinOverlaySub').textContent = '请输入团队云端访问口令（多端实时同步）';
         document.getElementById('pinOverlay').classList.add('open');
         updateSyncPill('等待验证云端团队口令', true);
       } else {
         updateSyncPill('云端同步异常（已使用本地缓存）', false);
         if (!silent) showToast(`同步失败：${err.message}`);
       }
-      return false;
+      return { ok: false, status: err.status || 500, message: err.message };
     }
   }
 
-  async function syncActionToFeishu(action, data, successMsg) {
+  async function syncActionToCloud(action, data, successMsg) {
     if (!cloudMode) return false;
     try {
       syncBusy = true;
-      updateSyncPill('正在写入飞书多维表格...', true);
-      await apiRequest('POST', './api/sync', { action, data });
-      await loadFromFeishu(true);
+      updateSyncPill(cloudModeType === 'cloud_kv' ? '☁ 正在写入云端...' : '正在写入飞书...', true);
+      const res = await apiRequest('POST', './api/sync', { action, data });
+      if (Array.isArray(res.customers) && Array.isArray(res.tasks)) {
+        customers = res.customers;
+        tasks = res.tasks;
+        if (Array.isArray(res.members) && res.members.length) members = res.members;
+        saveState();
+        renderAll();
+        const nowStr = new Date().toTimeString().slice(0, 8);
+        updateSyncPill(cloudModeType === 'cloud_kv' ? `☁ 云端多端实时同步 · ${nowStr}` : `飞书云端实时同步 · ${nowStr}`, true);
+      } else {
+        await loadFromCloud(true);
+      }
       if (successMsg) showToast(successMsg);
       return true;
     } catch (err) {
-      showToast(`飞书同步失败：${err.message}`);
-      updateSyncPill('飞书写入异常，请点击🔄重试', false);
+      showToast(`云端同步失败：${err.message}`);
+      updateSyncPill('云端写入异常，请点击🔄重试', false);
       return false;
     } finally {
       syncBusy = false;
     }
+  }
+
+  function startAutoPoll() {
+    if (autoPollTimer) clearInterval(autoPollTimer);
+    autoPollTimer = setInterval(() => {
+      if (!cloudMode || syncBusy || document.visibilityState !== 'visible') return;
+      if (document.querySelector('.modal-mask.open') || document.getElementById('pinOverlay').classList.contains('open')) return;
+      loadFromCloud(true);
+    }, 30000);
   }
 
   async function initCloudSync() {
@@ -1456,17 +1480,19 @@
       if (!st.ok || !st.configured) return;
 
       cloudMode = true;
+      cloudModeType = st.mode || 'cloud_kv';
       cloudPinRequired = Boolean(st.pinRequired);
       document.getElementById('btnSyncNow').classList.remove('hidden');
       document.getElementById('btnPinToggle').textContent = '🔑 切换云端口令';
 
       if (cloudPinRequired && !localStorage.getItem(STORAGE_CLOUD_PIN)) {
-        document.getElementById('pinOverlaySub').textContent = '请输入团队云端访问口令（同步飞书多维表格）';
+        document.getElementById('pinOverlaySub').textContent = '请输入团队云端访问口令（多端实时同步）';
         document.getElementById('pinOverlay').classList.add('open');
         updateSyncPill('等待验证云端团队口令', true);
         return;
       }
-      await loadFromFeishu(false);
+      const res = await loadFromCloud(false);
+      if (res.ok) startAutoPoll();
     } catch (e) {
       // Static hosting without /api/sync -> remain in local offline mode
     }
@@ -2357,7 +2383,7 @@
     if (!name) { showToast('请填写客户简称/代号'); return; }
     if (cloudMode) {
       closeModal('custModal');
-      await syncActionToFeishu('upsert_customer', { id, code, name, category, leadOwner, status, creditLimit, usedBalance, standardTypes, note }, id ? '已同步更新飞书客户主档' : '已同步新增飞书客户主档');
+      await syncActionToCloud('upsert_customer', { id, code, name, category, leadOwner, status, creditLimit, usedBalance, standardTypes, note }, id ? '已云端更新客户主档' : '已云端新增客户主档');
       return;
     }
     if (id) {
@@ -2407,7 +2433,7 @@
       };
     });
     if (cloudMode) {
-      await syncActionToFeishu('batch_create_tasks', { tasks: newItems }, `已同步飞书派发 ${newItems.length} 项常规任务`);
+      await syncActionToCloud('batch_create_tasks', { tasks: newItems }, `已云端派发 ${newItems.length} 项常规任务`);
       return;
     }
     tasks.push(...newItems);
@@ -2500,11 +2526,12 @@
     const existing = id ? tasks.find(x => x.id === id) : null;
     if (cloudMode) {
       closeModal('taskModal');
-      await syncActionToFeishu('upsert_task', {
+      await syncActionToCloud('upsert_task', {
+        id: existing ? existing.id : undefined,
         recordId: existing ? existing.recordId : undefined,
         customerId, category, owner, type, company, project,
         startDate, dueDate, expectedDate, stage, progress, amount, cycle, note, checks: checksCopy
-      }, existing ? '已同步更新飞书任务节点' : '已同步新增任务至飞书总表');
+      }, existing ? '已云端更新任务节点' : '已云端新增任务节点');
       return;
     }
     if (id) {
@@ -2650,7 +2677,7 @@
       closeModal('custModal');
       openConfirm('确认删除客户主档', '删除后该客户主档将被移除（已建任务保留），是否继续？', async () => {
         if (cloudMode) {
-          await syncActionToFeishu('delete_customer', { id: cid }, '已从飞书删除客户主档');
+          await syncActionToCloud('delete_customer', { id: cid }, '已从云端删除客户主档');
           return;
         }
         customers = customers.filter(x => x.id !== cid);
@@ -2694,8 +2721,8 @@
       const target = tasks.find(x => x.id === id);
       closeModal('taskModal');
       openConfirm('确认删除任务', '删除后该业务节点将从总表中移除，是否继续？', async () => {
-        if (cloudMode && target && target.recordId) {
-          await syncActionToFeishu('delete_task', { recordId: target.recordId }, '已从飞书总表删除任务');
+        if (cloudMode && target) {
+          await syncActionToCloud('delete_task', { id: target.id, recordId: target.recordId }, '已从云端删除任务');
           return;
         }
         tasks = tasks.filter(x => x.id !== id);
@@ -2711,10 +2738,9 @@
       t.progress = 100; t.stage = '已办结';
       if (Array.isArray(t.checks)) t.checks.forEach(c => c.done = true);
 
-      if (cloudMode && t.recordId) {
-        t.cycle = cyc;
+      if (cloudMode) {
         closeModal('recurModal');
-        await syncActionToFeishu('upsert_task', t, '已同步办结至飞书，飞书自动化将自动生成下期任务');
+        await syncActionToCloud('recur_task', { id: t.id, recordId: t.recordId, cycle: cyc }, '已云端办结本期并生成下期任务');
         return;
       }
 
@@ -2775,12 +2801,12 @@
       }
     });
 
-    document.getElementById('btnSyncNow').addEventListener('click', () => loadFromFeishu(false));
+    document.getElementById('btnSyncNow').addEventListener('click', () => loadFromCloud(false));
 
     document.getElementById('btnPinToggle').addEventListener('click', () => {
       if (cloudMode) {
         localStorage.removeItem(STORAGE_CLOUD_PIN);
-        document.getElementById('pinOverlaySub').textContent = '请输入团队云端访问口令（同步飞书多维表格）';
+        document.getElementById('pinOverlaySub').textContent = '请输入团队云端访问口令（多端实时同步）';
         document.getElementById('pinOverlay').classList.add('open');
         return;
       }
@@ -2802,14 +2828,17 @@
       const input = document.getElementById('pinUnlockInput').value;
       if (cloudMode && cloudPinRequired) {
         localStorage.setItem(STORAGE_CLOUD_PIN, input);
-        const ok = await loadFromFeishu(false);
-        if (ok) {
+        const res = await loadFromCloud(false);
+        if (res.ok) {
           document.getElementById('pinOverlay').classList.remove('open');
           document.getElementById('pinErrText').textContent = '';
           document.getElementById('pinUnlockInput').value = '';
-          showToast('口令验证通过，已连接飞书实时数据');
-        } else {
+          startAutoPoll();
+          showToast('口令验证通过，已连接云端实时数据');
+        } else if (res.status === 401) {
           document.getElementById('pinErrText').textContent = '团队访问口令不正确，请重试';
+        } else {
+          document.getElementById('pinErrText').textContent = `云端服务异常：${res.message || '请检查云端存储配置'}`;
         }
         return;
       }
@@ -2833,15 +2862,20 @@
       const f = document.getElementById('jsonFileInput').files[0];
       if (!f) { showToast('请选择 JSON 备份文件'); return; }
       const r = new FileReader();
-      r.onload = ev => {
+      r.onload = async ev => {
         try {
           const data = JSON.parse(ev.target.result);
           if (Array.isArray(data.customers) && Array.isArray(data.tasks)) {
             customers = data.customers;
             tasks = data.tasks;
             if (Array.isArray(data.members) && data.members.length) members = data.members;
-            saveState(); closeModal('backupModal'); renderAll();
-            showToast(`已恢复 ${customers.length} 户客户与 ${tasks.length} 条任务`);
+            closeModal('backupModal');
+            if (cloudMode) {
+              await syncActionToCloud('replace_state', { customers, tasks, members }, `已云端恢复 ${customers.length} 户客户与 ${tasks.length} 条任务`);
+            } else {
+              saveState(); renderAll();
+              showToast(`已恢复 ${customers.length} 户客户与 ${tasks.length} 条任务`);
+            }
           } else { showToast('备份文件格式不匹配'); }
         } catch (err) { showToast('JSON 解析失败'); }
       };
@@ -2867,7 +2901,7 @@
       r.onload = ev => { document.getElementById('csvTextInput').value = ev.target.result || ''; };
       r.readAsText(f, 'utf-8');
     });
-    document.getElementById('btnDoImport').addEventListener('click', () => {
+    document.getElementById('btnDoImport').addEventListener('click', async () => {
       const raw = document.getElementById('csvTextInput').value.trim();
       if (!raw) { showToast('请选择 CSV 文件或粘贴内容'); return; }
       const rows = parseCsvText(raw);
@@ -2900,31 +2934,50 @@
       if (!imported.length) { showToast('未解析到有效记录'); return; }
       const mode = document.getElementById('importMode').value;
       tasks = mode === 'replace' ? imported : tasks.concat(imported);
-      saveState(); closeModal('importModal'); renderAll();
-      showToast(`已导入 ${imported.length} 条任务`);
+      closeModal('importModal');
+      if (cloudMode) {
+        await syncActionToCloud('replace_state', { customers, tasks, members }, `已云端导入 ${imported.length} 条任务`);
+      } else {
+        saveState(); renderAll();
+        showToast(`已导入 ${imported.length} 条任务`);
+      }
     });
 
     document.getElementById('btnManageMembers').addEventListener('click', () => {
       document.getElementById('memberTextarea').value = members.join('\n');
       openModal('memberModal');
     });
-    document.getElementById('btnSaveMembers').addEventListener('click', () => {
+    document.getElementById('btnSaveMembers').addEventListener('click', async () => {
       const list = document.getElementById('memberTextarea').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
       if (!list.length) { showToast('至少保留一位成员'); return; }
       members = Array.from(new Set(list));
-      saveState(); closeModal('memberModal'); renderAll();
-      showToast(`已更新团队名单（${members.length}人）`);
+      closeModal('memberModal');
+      if (cloudMode) {
+        await syncActionToCloud('save_members', { members }, `已云端更新团队名单（${members.length}人）`);
+      } else {
+        saveState(); renderAll();
+        showToast(`已更新团队名单（${members.length}人）`);
+      }
     });
 
     document.getElementById('btnRestoreDemo').addEventListener('click', () => {
-      openConfirm('恢复示例数据', '将重置为三表联动「一户多事」示范数据（10户客户 + 14条任务），是否继续？', () => {
+      openConfirm('恢复示例数据', '将重置为三表联动「一户多事」示范数据（10户客户 + 14条任务），是否继续？', async () => {
+        if (cloudMode) {
+          await syncActionToCloud('replace_state', { restoreDemo: true }, '已云端恢复示范数据');
+          return;
+        }
         customers = getDefaultCustomers(); tasks = getDefaultTasks(); members = [...DEFAULT_MEMBERS];
         saveState(); renderAll(); showToast('已恢复示范数据');
       });
     });
     document.getElementById('btnClearAll').addEventListener('click', () => {
-      openConfirm('清空全部任务', '将清空全部任务记录（保留客户主档），是否确认？', () => {
-        tasks = []; saveState(); renderAll(); showToast('已清空任务');
+      openConfirm('清空全部任务', '将清空全部任务记录（保留客户主档），是否确认？', async () => {
+        tasks = [];
+        if (cloudMode) {
+          await syncActionToCloud('replace_state', { customers, tasks, members }, '已云端清空任务');
+          return;
+        }
+        saveState(); renderAll(); showToast('已清空任务');
       });
     });
     document.getElementById('btnConfirmOk').addEventListener('click', () => {
@@ -2947,8 +3000,8 @@
             const targetDone = Math.round((t.progress / 100) * t.checks.length);
             t.checks.forEach((c, i) => c.done = i < targetDone);
           }
-          if (cloudMode && t.recordId) {
-            await syncActionToFeishu('upsert_task', t, `已同步推进至 ${t.progress}%`);
+          if (cloudMode) {
+            await syncActionToCloud('upsert_task', t, `已云端推进至 ${t.progress}%`);
           } else {
             saveState(); renderAll(); showToast(`已推进至 ${t.progress}%`);
           }
@@ -2961,8 +3014,8 @@
         if (t) {
           t.progress = 100; t.stage = '已办结';
           if (Array.isArray(t.checks)) t.checks.forEach(c => c.done = true);
-          if (cloudMode && t.recordId) {
-            await syncActionToFeishu('upsert_task', t, `已同步办结：${maskCompany(t.company)}`);
+          if (cloudMode) {
+            await syncActionToCloud('upsert_task', t, `已云端办结：${maskCompany(t.company)}`);
           } else {
             saveState(); renderAll(); showToast(`已办结：${maskCompany(t.company)}`);
           }
