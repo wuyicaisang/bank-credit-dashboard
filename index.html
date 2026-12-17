@@ -698,7 +698,7 @@
       <div class="cmd-sub">
         <span id="todayDisplay" class="num">基准日：2026-12-17</span>
         <span class="num" id="liveClock"></span>
-        <span class="offline-pill"><span class="dot"></span>PWA移动离线可用 · 客户数据本地加密</span>
+        <span class="offline-pill" id="syncStatusPill"><span class="dot"></span>PWA移动离线可用 · 客户数据本地加密</span>
       </div>
     </div>
 
@@ -710,6 +710,7 @@
   </div>
 
   <div class="cmd-actions">
+    <button class="btn btn-xs btn-primary hidden" id="btnSyncNow">🔄 同步飞书</button>
     <button class="btn btn-xs btn-success" id="btnInstallPwa">📱 安装到手机</button>
     <a class="btn btn-xs" href="https://my.feishu.cn/wiki/RK4OwEMAFi9doRk1CKrcF3oqnqg?table=blkDjGQnh3LksSdc" target="_blank" rel="noopener">🔗 打开飞书大屏</a>
     <button class="btn btn-xs" id="btnPrivacyToggle">脱敏投屏：关</button>
@@ -1297,7 +1298,7 @@
   <div class="pin-box">
     <div style="font-size:28px;margin-bottom:8px;">🔒</div>
     <div style="font-size:16px;font-weight:800;margin-bottom:4px;">银行对公信贷进度指挥舱</div>
-    <div style="font-size:12px;color:var(--text-secondary);margin-bottom:14px;">请输入本地隐私访问口令解锁</div>
+    <div id="pinOverlaySub" style="font-size:12px;color:var(--text-secondary);margin-bottom:14px;">请输入本地隐私访问口令解锁</div>
     <input type="password" class="input" id="pinUnlockInput" placeholder="输入访问口令" style="width:100%;text-align:center;font-size:16px;margin-bottom:10px;">
     <button class="btn btn-primary" id="btnUnlockPin" style="width:100%;">解锁进入</button>
     <div id="pinErrText" style="font-size:11.5px;color:var(--danger);margin-top:8px;min-height:16px;"></div>
@@ -1319,6 +1320,12 @@
   const STORAGE_MEMBERS = 'corp_bank_cmd_members_v5';
   const STORAGE_THEME = 'corp_bank_dashboard_theme_v1';
   const STORAGE_PIN = 'corp_bank_cmd_pin_v1';
+  const STORAGE_CLOUD_PIN = 'corp_bank_cloud_pin_v1';
+
+  let cloudMode = false;
+  let cloudPinRequired = false;
+  let cloudSopMap = {};
+  let syncBusy = false;
 
   const DEFAULT_MEMBERS = ['王子民', '吴春琼', '张中阳', '王思威', '罗俊青', '刘鹏'];
 
@@ -1365,8 +1372,104 @@
   };
 
   function buildChecks(type, doneCount) {
-    const list = SOP_TEMPLATES[type] || SOP_TEMPLATES['贷后检查'];
+    const cloudSteps = cloudSopMap[type] && cloudSopMap[type].steps;
+    const list = (cloudSteps && cloudSteps.length) ? cloudSteps : (SOP_TEMPLATES[type] || SOP_TEMPLATES['贷后检查']);
     return list.map((text, idx) => ({ text, done: idx < doneCount }));
+  }
+
+  function updateSyncPill(text, isCloud) {
+    const pill = document.getElementById('syncStatusPill');
+    if (!pill) return;
+    pill.innerHTML = `<span class="dot"></span>${escapeHtml(text)}`;
+    pill.style.background = isCloud ? 'var(--accent-soft)' : 'var(--success-soft)';
+    pill.style.color = isCloud ? 'var(--accent)' : 'var(--success)';
+  }
+
+  async function apiRequest(method, url, body) {
+    const headers = { 'Content-Type': 'application/json' };
+    const pin = localStorage.getItem(STORAGE_CLOUD_PIN) || '';
+    if (pin) headers['x-team-pin'] = pin;
+    const resp = await fetch(url, {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : undefined
+    });
+    const json = await resp.json().catch(() => ({}));
+    if (!resp.ok || json.ok === false) {
+      const err = new Error(json.error || `HTTP ${resp.status}`);
+      err.status = resp.status;
+      throw err;
+    }
+    return json;
+  }
+
+  async function loadFromFeishu(silent) {
+    if (!cloudMode) return false;
+    try {
+      if (!silent) updateSyncPill('正在同步飞书多维表格...', true);
+      const res = await apiRequest('GET', './api/sync?action=load');
+      if (Array.isArray(res.customers)) customers = res.customers;
+      if (Array.isArray(res.tasks)) tasks = res.tasks;
+      if (res.sopTemplates && typeof res.sopTemplates === 'object') cloudSopMap = res.sopTemplates;
+      saveState();
+      renderAll();
+      const nowStr = new Date().toTimeString().slice(0, 8);
+      updateSyncPill(`飞书云端实时同步 · ${nowStr}`, true);
+      return true;
+    } catch (err) {
+      if (err.status === 401) {
+        localStorage.removeItem(STORAGE_CLOUD_PIN);
+        document.getElementById('pinOverlaySub').textContent = '请输入团队云端访问口令（同步飞书多维表格）';
+        document.getElementById('pinOverlay').classList.add('open');
+        updateSyncPill('等待验证云端团队口令', true);
+      } else {
+        updateSyncPill('云端同步异常（已使用本地缓存）', false);
+        if (!silent) showToast(`同步失败：${err.message}`);
+      }
+      return false;
+    }
+  }
+
+  async function syncActionToFeishu(action, data, successMsg) {
+    if (!cloudMode) return false;
+    try {
+      syncBusy = true;
+      updateSyncPill('正在写入飞书多维表格...', true);
+      await apiRequest('POST', './api/sync', { action, data });
+      await loadFromFeishu(true);
+      if (successMsg) showToast(successMsg);
+      return true;
+    } catch (err) {
+      showToast(`飞书同步失败：${err.message}`);
+      updateSyncPill('飞书写入异常，请点击🔄重试', false);
+      return false;
+    } finally {
+      syncBusy = false;
+    }
+  }
+
+  async function initCloudSync() {
+    try {
+      const resp = await fetch('./api/sync?action=status', { cache: 'no-store' });
+      if (!resp.ok) return;
+      const st = await resp.json().catch(() => ({}));
+      if (!st.ok || !st.configured) return;
+
+      cloudMode = true;
+      cloudPinRequired = Boolean(st.pinRequired);
+      document.getElementById('btnSyncNow').classList.remove('hidden');
+      document.getElementById('btnPinToggle').textContent = '🔑 切换云端口令';
+
+      if (cloudPinRequired && !localStorage.getItem(STORAGE_CLOUD_PIN)) {
+        document.getElementById('pinOverlaySub').textContent = '请输入团队云端访问口令（同步飞书多维表格）';
+        document.getElementById('pinOverlay').classList.add('open');
+        updateSyncPill('等待验证云端团队口令', true);
+        return;
+      }
+      await loadFromFeishu(false);
+    } catch (e) {
+      // Static hosting without /api/sync -> remain in local offline mode
+    }
   }
 
   function getDefaultCustomers() {
@@ -2239,7 +2342,7 @@
     openModal('custModal');
   }
 
-  function saveCustomerFromModal() {
+  async function saveCustomerFromModal() {
     const id = document.getElementById('cId').value;
     const name = document.getElementById('cName').value.trim();
     const code = document.getElementById('cCode').value.trim() || `KH-${String(customers.length + 1).padStart(4, '0')}`;
@@ -2252,6 +2355,11 @@
     const standardTypes = Array.from(document.querySelectorAll('#cStandardTypesBox input:checked')).map(el => el.value);
 
     if (!name) { showToast('请填写客户简称/代号'); return; }
+    if (cloudMode) {
+      closeModal('custModal');
+      await syncActionToFeishu('upsert_customer', { id, code, name, category, leadOwner, status, creditLimit, usedBalance, standardTypes, note }, id ? '已同步更新飞书客户主档' : '已同步新增飞书客户主档');
+      return;
+    }
     if (id) {
       const idx = customers.findIndex(c => c.id === id);
       if (idx >= 0) {
@@ -2266,7 +2374,7 @@
     saveState(); closeModal('custModal'); renderAll();
   }
 
-  function dispatchStandardTasksForCustomer(custId) {
+  async function dispatchStandardTasksForCustomer(custId) {
     const c = customers.find(x => x.id === custId);
     if (!c) return;
     const types = Array.isArray(c.standardTypes) && c.standardTypes.length ? c.standardTypes : ['年度评级'];
@@ -2276,11 +2384,11 @@
       showToast(`${maskCompany(c.name)} 的常规必办事项均已在办中`);
       return;
     }
-    toCreate.forEach((tp, idx) => {
+    const newItems = toCreate.map((tp, idx) => {
       const due = addDays(TODAY_STR, 14 + idx * 3);
       const info = getWeekendHolidayInfo(due);
-      tasks.push({
-        id: `BG-${String(tasks.length + 1).padStart(4, '0')}`,
+      return {
+        id: `BG-${String(tasks.length + idx + 1).padStart(4, '0')}`,
         customerId: c.id,
         category: c.category,
         owner: c.leadOwner,
@@ -2296,8 +2404,13 @@
         cycle: (TYPE_META[tp] && TYPE_META[tp].cycle) || '无（一次性）',
         checks: buildChecks(tp, 0),
         note: '由客户主档「一键派发常规任务」自动生成'
-      });
+      };
     });
+    if (cloudMode) {
+      await syncActionToFeishu('batch_create_tasks', { tasks: newItems }, `已同步飞书派发 ${newItems.length} 项常规任务`);
+      return;
+    }
+    tasks.push(...newItems);
     saveState(); renderAll();
     showToast(`已为 ${maskCompany(c.name)} 派发 ${toCreate.length} 项常规任务`);
   }
@@ -2361,7 +2474,7 @@
     openModal('taskModal');
   }
 
-  function saveTaskFromModal() {
+  async function saveTaskFromModal() {
     const id = document.getElementById('fId').value;
     const customerId = document.getElementById('fCustomerId').value;
     const cust = customers.find(c => c.id === customerId);
@@ -2384,6 +2497,16 @@
     if (progress === 100) stage = '已办结';
 
     const checksCopy = modalChecks.map(c => ({ text: c.text, done: !!c.done }));
+    const existing = id ? tasks.find(x => x.id === id) : null;
+    if (cloudMode) {
+      closeModal('taskModal');
+      await syncActionToFeishu('upsert_task', {
+        recordId: existing ? existing.recordId : undefined,
+        customerId, category, owner, type, company, project,
+        startDate, dueDate, expectedDate, stage, progress, amount, cycle, note, checks: checksCopy
+      }, existing ? '已同步更新飞书任务节点' : '已同步新增任务至飞书总表');
+      return;
+    }
     if (id) {
       const idx = tasks.findIndex(x => x.id === id);
       if (idx >= 0) tasks[idx] = { id, customerId, category, owner, type, company, project, startDate, dueDate, expectedDate, stage, progress, amount, cycle, note, checks: checksCopy };
@@ -2525,7 +2648,11 @@
     document.getElementById('btnDeleteCust').addEventListener('click', () => {
       const cid = document.getElementById('cId').value;
       closeModal('custModal');
-      openConfirm('确认删除客户主档', '删除后该客户主档将被移除（已建任务保留），是否继续？', () => {
+      openConfirm('确认删除客户主档', '删除后该客户主档将被移除（已建任务保留），是否继续？', async () => {
+        if (cloudMode) {
+          await syncActionToFeishu('delete_customer', { id: cid }, '已从飞书删除客户主档');
+          return;
+        }
         customers = customers.filter(x => x.id !== cid);
         saveState(); renderAll(); showToast('已删除客户主档');
       });
@@ -2564,20 +2691,32 @@
 
     document.getElementById('btnDeleteTask').addEventListener('click', () => {
       const id = document.getElementById('fId').value;
+      const target = tasks.find(x => x.id === id);
       closeModal('taskModal');
-      openConfirm('确认删除任务', '删除后该业务节点将从总表中移除，是否继续？', () => {
+      openConfirm('确认删除任务', '删除后该业务节点将从总表中移除，是否继续？', async () => {
+        if (cloudMode && target && target.recordId) {
+          await syncActionToFeishu('delete_task', { recordId: target.recordId }, '已从飞书总表删除任务');
+          return;
+        }
         tasks = tasks.filter(x => x.id !== id);
         saveState(); renderAll(); showToast('已删除任务节点');
       });
     });
 
-    document.getElementById('btnDoRecur').addEventListener('click', () => {
+    document.getElementById('btnDoRecur').addEventListener('click', async () => {
       const t = tasks.find(x => x.id === recurTaskId);
       if (!t) return;
       const cyc = document.getElementById('recurCycle').value;
       const months = cyc.includes('1月') ? 1 : (cyc.includes('3月') ? 3 : (cyc.includes('6月') ? 6 : 12));
       t.progress = 100; t.stage = '已办结';
       if (Array.isArray(t.checks)) t.checks.forEach(c => c.done = true);
+
+      if (cloudMode && t.recordId) {
+        t.cycle = cyc;
+        closeModal('recurModal');
+        await syncActionToFeishu('upsert_task', t, '已同步办结至飞书，飞书自动化将自动生成下期任务');
+        return;
+      }
 
       const nextDue = addMonths(t.dueDate, months);
       const nextInfo = getWeekendHolidayInfo(nextDue);
@@ -2636,7 +2775,15 @@
       }
     });
 
+    document.getElementById('btnSyncNow').addEventListener('click', () => loadFromFeishu(false));
+
     document.getElementById('btnPinToggle').addEventListener('click', () => {
+      if (cloudMode) {
+        localStorage.removeItem(STORAGE_CLOUD_PIN);
+        document.getElementById('pinOverlaySub').textContent = '请输入团队云端访问口令（同步飞书多维表格）';
+        document.getElementById('pinOverlay').classList.add('open');
+        return;
+      }
       document.getElementById('pinSetupInput').value = localStorage.getItem(STORAGE_PIN) || '';
       openModal('pinSetupModal');
     });
@@ -2651,9 +2798,22 @@
       }
       closeModal('pinSetupModal');
     });
-    document.getElementById('btnUnlockPin').addEventListener('click', () => {
-      const saved = localStorage.getItem(STORAGE_PIN);
+    document.getElementById('btnUnlockPin').addEventListener('click', async () => {
       const input = document.getElementById('pinUnlockInput').value;
+      if (cloudMode && cloudPinRequired) {
+        localStorage.setItem(STORAGE_CLOUD_PIN, input);
+        const ok = await loadFromFeishu(false);
+        if (ok) {
+          document.getElementById('pinOverlay').classList.remove('open');
+          document.getElementById('pinErrText').textContent = '';
+          document.getElementById('pinUnlockInput').value = '';
+          showToast('口令验证通过，已连接飞书实时数据');
+        } else {
+          document.getElementById('pinErrText').textContent = '团队访问口令不正确，请重试';
+        }
+        return;
+      }
+      const saved = localStorage.getItem(STORAGE_PIN);
       if (!saved || input === saved) {
         document.getElementById('pinOverlay').classList.remove('open');
         document.getElementById('pinErrText').textContent = '';
@@ -2776,7 +2936,7 @@
     document.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', () => closeModal(btn.dataset.close)));
     document.querySelectorAll('.modal-mask').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); }));
 
-    document.body.addEventListener('click', e => {
+    document.body.addEventListener('click', async e => {
       const stepEl = e.target.closest('[data-step]');
       if (stepEl) {
         const t = tasks.find(x => x.id === stepEl.dataset.step);
@@ -2787,7 +2947,11 @@
             const targetDone = Math.round((t.progress / 100) * t.checks.length);
             t.checks.forEach((c, i) => c.done = i < targetDone);
           }
-          saveState(); renderAll(); showToast(`已推进至 ${t.progress}%`);
+          if (cloudMode && t.recordId) {
+            await syncActionToFeishu('upsert_task', t, `已同步推进至 ${t.progress}%`);
+          } else {
+            saveState(); renderAll(); showToast(`已推进至 ${t.progress}%`);
+          }
         }
         return;
       }
@@ -2797,7 +2961,11 @@
         if (t) {
           t.progress = 100; t.stage = '已办结';
           if (Array.isArray(t.checks)) t.checks.forEach(c => c.done = true);
-          saveState(); renderAll(); showToast(`已办结：${maskCompany(t.company)}`);
+          if (cloudMode && t.recordId) {
+            await syncActionToFeishu('upsert_task', t, `已同步办结：${maskCompany(t.company)}`);
+          } else {
+            saveState(); renderAll(); showToast(`已办结：${maskCompany(t.company)}`);
+          }
         }
         return;
       }
@@ -2872,6 +3040,7 @@
   checkPinGate();
   startClock();
   renderAll();
+  initCloudSync();
 })();
 </script>
 </body>
