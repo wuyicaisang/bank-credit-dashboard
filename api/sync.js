@@ -409,9 +409,13 @@ async function handleKvPost(action, data, res) {
 }
 
 /* ==================== Feishu Enterprise Bitable Mode ==================== */
+const SOP_CACHE_TTL_MS = 60 * 60 * 1000;
+const SNAPSHOT_TTL_MS = 60 * 1000;
 let cachedToken = null;
 let tokenExpiresAt = 0;
 let cachedAppToken = process.env.FEISHU_APP_TOKEN || null;
+let cachedSop = null;
+let cachedSnapshot = null;
 
 async function feishuFetch(url, options = {}) {
   const resp = await fetch(url, options);
@@ -671,30 +675,61 @@ function buildTaskFields(t, sopIdByType) {
   return fields;
 }
 
-async function loadFeishuSnapshot(token, appToken) {
-  const [custRecs, taskRecs, sopRecs] = await Promise.all([
-    listAllRecords(token, appToken, CUST_TABLE_ID),
-    listAllRecords(token, appToken, TASK_TABLE_ID),
-    listAllRecords(token, appToken, SOP_TABLE_ID)
-  ]);
+async function getCachedSopTemplates(token, appToken, force = false) {
+  const now = Date.now();
+  if (!force && cachedSop && (now - cachedSop.fetchedAt < SOP_CACHE_TTL_MS)) {
+    return cachedSop;
+  }
+  const sopRecs = await listAllRecords(token, appToken, SOP_TABLE_ID);
   const { map: sopTemplates, idByType } = mapSopTemplates(sopRecs);
-  const customers = mapCustomers(custRecs);
-  const tasks = mapTasks(taskRecs, customers, sopTemplates);
-  return { customers, tasks, sopTemplates, idByType, taskRecs };
+  cachedSop = { fetchedAt: now, sopTemplates, idByType };
+  return cachedSop;
 }
 
-async function handleFeishuGet(action, res) {
+async function loadFeishuSnapshot(token, appToken, forceSop = false) {
+  const [custRecs, taskRecs, sop] = await Promise.all([
+    listAllRecords(token, appToken, CUST_TABLE_ID),
+    listAllRecords(token, appToken, TASK_TABLE_ID),
+    getCachedSopTemplates(token, appToken, forceSop)
+  ]);
+  const customers = mapCustomers(custRecs);
+  const tasks = mapTasks(taskRecs, customers, sop.sopTemplates);
+  cachedSnapshot = {
+    fetchedAt: Date.now(),
+    syncedAt: new Date().toISOString(),
+    customers,
+    tasks,
+    sopTemplates: sop.sopTemplates,
+    idByType: sop.idByType
+  };
+  return { ...cachedSnapshot, taskRecs };
+}
+
+async function handleFeishuGet(action, res, opts = {}) {
   if (action !== 'load') return sendJson(res, 400, { ok: false, error: `Unknown action: ${action}` });
+  const { force = false } = opts;
+  if (!force && cachedSnapshot && (Date.now() - cachedSnapshot.fetchedAt < SNAPSHOT_TTL_MS)) {
+    return sendJson(res, 200, {
+      ok: true,
+      mode: 'feishu',
+      customers: cachedSnapshot.customers,
+      tasks: cachedSnapshot.tasks,
+      sopTemplates: cachedSnapshot.sopTemplates,
+      syncedAt: cachedSnapshot.syncedAt,
+      fromCache: true
+    });
+  }
   const token = await getTenantToken();
   const appToken = await getAppToken(token);
-  const snap = await loadFeishuSnapshot(token, appToken);
+  const snap = await loadFeishuSnapshot(token, appToken, false);
   return sendJson(res, 200, {
     ok: true,
     mode: 'feishu',
     customers: snap.customers,
     tasks: snap.tasks,
     sopTemplates: snap.sopTemplates,
-    syncedAt: new Date().toISOString()
+    syncedAt: snap.syncedAt,
+    fromCache: false
   });
 }
 
@@ -724,8 +759,7 @@ async function handleFeishuPost(action, data, res) {
       headers: { Authorization: `Bearer ${token}` }
     });
   } else if (action === 'upsert_task') {
-    const sopRecs = await listAllRecords(token, appToken, SOP_TABLE_ID);
-    const { idByType } = mapSopTemplates(sopRecs);
+    const { idByType } = await getCachedSopTemplates(token, appToken, false);
     const t = data || {};
     const fields = buildTaskFields(t, idByType);
     const isUpdate = typeof t.recordId === 'string' && t.recordId.startsWith('rec');
@@ -749,8 +783,7 @@ async function handleFeishuPost(action, data, res) {
   } else if (action === 'batch_create_tasks') {
     const list = Array.isArray(data && data.tasks) ? data.tasks : [];
     if (!list.length) return sendJson(res, 400, { ok: false, error: 'Empty tasks list' });
-    const sopRecs = await listAllRecords(token, appToken, SOP_TABLE_ID);
-    const { idByType } = mapSopTemplates(sopRecs);
+    const { idByType } = await getCachedSopTemplates(token, appToken, false);
     const records = list.map((item) => ({ fields: buildTaskFields(item, idByType) }));
     await feishuFetch(`${base}/${encodeURIComponent(TASK_TABLE_ID)}/records/batch_create`, {
       method: 'POST',
@@ -804,14 +837,16 @@ async function handleFeishuPost(action, data, res) {
     return sendJson(res, 400, { ok: false, error: `Unknown POST action: ${action}` });
   }
 
-  const snap = await loadFeishuSnapshot(token, appToken);
+  cachedSnapshot = null;
+  const snap = await loadFeishuSnapshot(token, appToken, false);
   return sendJson(res, 200, {
     ok: true,
     mode: 'feishu',
     customers: snap.customers,
     tasks: snap.tasks,
     sopTemplates: snap.sopTemplates,
-    syncedAt: new Date().toISOString()
+    syncedAt: snap.syncedAt,
+    fromCache: false
   });
 }
 
@@ -841,7 +876,8 @@ module.exports = async (req, res) => {
         return sendJson(res, 401, { ok: false, error: '团队访问口令无效或未提供' });
       }
 
-      if (mode === 'feishu') return await handleFeishuGet(action, res);
+      const force = url.searchParams.get('force') === '1';
+      if (mode === 'feishu') return await handleFeishuGet(action, res, { force });
       if (mode === 'cloud_kv') return await handleKvGet(action, res);
       return sendJson(res, 500, { ok: false, error: 'No cloud storage backend configured' });
     }

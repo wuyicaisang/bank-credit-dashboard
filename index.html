@@ -1328,6 +1328,9 @@
   let cloudSopMap = {};
   let syncBusy = false;
   let autoPollTimer = null;
+  let lastCloudSyncAt = 0;
+  let visibilitySyncBound = false;
+  const VISIBILITY_RESYNC_MS = 10 * 60 * 1000; // 省流模式：切回页面超过10分钟才自动拉取
 
   const DEFAULT_MEMBERS = ['王子民', '吴春琼', '张中阳', '王思威', '罗俊青', '刘鹏'];
 
@@ -1405,20 +1408,23 @@
     return json;
   }
 
-  async function loadFromCloud(silent) {
+  async function loadFromCloud(silent, force = false) {
     if (!cloudMode) return { ok: false };
     try {
       const label = cloudModeType === 'cloud_kv' ? '☁ 正在同步云端数据...' : '正在同步飞书多维表格...';
       if (!silent) updateSyncPill(label, true);
-      const res = await apiRequest('GET', './api/sync?action=load');
+      const res = await apiRequest('GET', `./api/sync?action=load${force ? '&force=1' : ''}`);
       if (Array.isArray(res.customers)) customers = res.customers;
       if (Array.isArray(res.tasks)) tasks = res.tasks;
       if (Array.isArray(res.members) && res.members.length) members = res.members;
       if (res.sopTemplates && typeof res.sopTemplates === 'object') cloudSopMap = res.sopTemplates;
       saveState();
       renderAll();
+      lastCloudSyncAt = Date.now();
       const nowStr = new Date().toTimeString().slice(0, 8);
-      const okLabel = cloudModeType === 'cloud_kv' ? `☁ 云端多端实时同步 · ${nowStr}` : `🔗 飞书企业版实时双向同步 · ${nowStr}`;
+      const okLabel = cloudModeType === 'cloud_kv'
+        ? `☁ 云端多端实时同步 · ${nowStr}`
+        : (res.fromCache ? `🔗 飞书省流同步(缓存) · ${nowStr}` : `🔗 飞书省流同步 · ${nowStr}`);
       updateSyncPill(okLabel, true);
       return { ok: true };
     } catch (err) {
@@ -1447,10 +1453,11 @@
         if (Array.isArray(res.members) && res.members.length) members = res.members;
         saveState();
         renderAll();
+        lastCloudSyncAt = Date.now();
         const nowStr = new Date().toTimeString().slice(0, 8);
-        updateSyncPill(cloudModeType === 'cloud_kv' ? `☁ 云端多端实时同步 · ${nowStr}` : `🔗 飞书企业版实时双向同步 · ${nowStr}`, true);
+        updateSyncPill(cloudModeType === 'cloud_kv' ? `☁ 云端多端实时同步 · ${nowStr}` : `🔗 飞书省流同步 · ${nowStr}`, true);
       } else {
-        await loadFromCloud(true);
+        await loadFromCloud(true, true);
       }
       if (successMsg) showToast(successMsg);
       return true;
@@ -1464,12 +1471,21 @@
   }
 
   function startAutoPoll() {
-    if (autoPollTimer) clearInterval(autoPollTimer);
-    autoPollTimer = setInterval(() => {
-      if (!cloudMode || syncBusy || document.visibilityState !== 'visible') return;
-      if (document.querySelector('.modal-mask.open') || document.getElementById('pinOverlay').classList.contains('open')) return;
-      loadFromCloud(true);
-    }, 30000);
+    if (autoPollTimer) {
+      clearInterval(autoPollTimer);
+      autoPollTimer = null;
+    }
+    if (!visibilitySyncBound) {
+      visibilitySyncBound = true;
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible') return;
+        if (!cloudMode || syncBusy) return;
+        if (document.querySelector('.modal-mask.open') || document.getElementById('pinOverlay').classList.contains('open')) return;
+        if (Date.now() - lastCloudSyncAt >= VISIBILITY_RESYNC_MS) {
+          loadFromCloud(true, false);
+        }
+      });
+    }
   }
 
   async function initCloudSync() {
@@ -2801,7 +2817,7 @@
       }
     });
 
-    document.getElementById('btnSyncNow').addEventListener('click', () => loadFromCloud(false));
+    document.getElementById('btnSyncNow').addEventListener('click', () => loadFromCloud(false, true));
 
     document.getElementById('btnPinToggle').addEventListener('click', () => {
       if (cloudMode) {
