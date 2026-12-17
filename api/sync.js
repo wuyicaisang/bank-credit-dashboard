@@ -99,6 +99,47 @@ async function readJsonBody(req) {
   return raw ? JSON.parse(raw) : {};
 }
 
+function nextCodeNum(list, prefix, field) {
+  let maxN = list.length;
+  const re = new RegExp(`^${prefix}-(\\d+)$`);
+  for (const item of list) {
+    const m = re.exec(String((item && item[field]) || ''));
+    if (m) maxN = Math.max(maxN, Number(m[1]));
+  }
+  return `${prefix}-${String(maxN + 1).padStart(4, '0')}`;
+}
+
+function addMonthsStr(dateStr, months) {
+  const norm = String(dateStr || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(norm)) return '2027-01-17';
+  const [y, m, d] = norm.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  const origD = dt.getUTCDate();
+  dt.setUTCMonth(dt.getUTCMonth() + months);
+  if (dt.getUTCDate() !== origD) dt.setUTCDate(0);
+  return dt.toISOString().slice(0, 10);
+}
+
+function addDaysStr(dateStr, days) {
+  const norm = String(dateStr || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(norm)) return '2027-01-01';
+  const [y, m, d] = norm.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return dt.toISOString().slice(0, 10);
+}
+
+function suggestWorkdayStr(dateStr) {
+  const norm = String(dateStr || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(norm)) return norm;
+  const [y, m, d] = norm.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  const wd = dt.getUTCDay();
+  if (wd === 0) dt.setUTCDate(dt.getUTCDate() - 2);
+  else if (wd === 6) dt.setUTCDate(dt.getUTCDate() - 1);
+  return dt.toISOString().slice(0, 10);
+}
+
+/* ==================== Cloud KV Mode ==================== */
 async function redisCmd(args) {
   const { url, token } = getRedisCreds();
   if (!url || !token) throw new Error('Upstash Redis REST env vars not configured');
@@ -148,46 +189,6 @@ async function saveKvState(state) {
   return state;
 }
 
-function nextCodeNum(list, prefix, field) {
-  let maxN = list.length;
-  const re = new RegExp(`^${prefix}-(\\d+)$`);
-  for (const item of list) {
-    const m = re.exec(String((item && item[field]) || ''));
-    if (m) maxN = Math.max(maxN, Number(m[1]));
-  }
-  return `${prefix}-${String(maxN + 1).padStart(4, '0')}`;
-}
-
-function addMonthsStr(dateStr, months) {
-  const norm = String(dateStr || '').slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(norm)) return '2027-01-17';
-  const [y, m, d] = norm.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  const origD = dt.getUTCDate();
-  dt.setUTCMonth(dt.getUTCMonth() + months);
-  if (dt.getUTCDate() !== origD) dt.setUTCDate(0);
-  return dt.toISOString().slice(0, 10);
-}
-
-function addDaysStr(dateStr, days) {
-  const norm = String(dateStr || '').slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(norm)) return '2027-01-01';
-  const [y, m, d] = norm.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d + days));
-  return dt.toISOString().slice(0, 10);
-}
-
-function suggestWorkdayStr(dateStr) {
-  const norm = String(dateStr || '').slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(norm)) return norm;
-  const [y, m, d] = norm.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  const wd = dt.getUTCDay();
-  if (wd === 0) dt.setUTCDate(dt.getUTCDate() - 2);
-  else if (wd === 6) dt.setUTCDate(dt.getUTCDate() - 1);
-  return dt.toISOString().slice(0, 10);
-}
-
 async function handleKvGet(action, res) {
   if (action === 'load') {
     const st = await loadKvState();
@@ -233,7 +234,7 @@ async function handleKvPost(action, data, res) {
         }
       });
     } else {
-      const newCust = {
+      state.customers.unshift({
         id: 'c_' + Date.now(),
         code: c.code || nextCodeNum(state.customers, 'KH', 'code'),
         name,
@@ -244,8 +245,7 @@ async function handleKvPost(action, data, res) {
         usedBalance: Number(c.usedBalance) || 0,
         standardTypes: Array.isArray(c.standardTypes) ? c.standardTypes : [],
         note: String(c.note || '')
-      };
-      state.customers.unshift(newCust);
+      });
     }
     const saved = await saveKvState(state);
     return sendJson(res, 200, { ok: true, mode: 'cloud_kv', customers: saved.customers, tasks: saved.tasks, members: saved.members, syncedAt: saved.updatedAt });
@@ -290,6 +290,7 @@ async function handleKvPost(action, data, res) {
         note: String(t.note != null ? t.note : (state.tasks[idx].note || ''))
       };
     } else {
+      const todayCn = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
       state.tasks.push({
         id: nextCodeNum(state.tasks, 'BG', 'id'),
         customerId: cust ? cust.id : (t.customerId || ''),
@@ -298,9 +299,9 @@ async function handleKvPost(action, data, res) {
         type: t.type || '贷后检查',
         company: cust ? cust.name : (t.company || '未指定客户'),
         project: String(t.project || '常规推进事项'),
-        startDate: t.startDate || new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10),
-        dueDate: t.dueDate || addDaysStr(new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10), 7),
-        expectedDate: t.expectedDate || t.dueDate || addDaysStr(new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10), 6),
+        startDate: t.startDate || todayCn,
+        dueDate: t.dueDate || addDaysStr(todayCn, 7),
+        expectedDate: t.expectedDate || t.dueDate || addDaysStr(todayCn, 6),
         stage,
         progress,
         amount: Number(t.amount) || 0,
@@ -407,7 +408,7 @@ async function handleKvPost(action, data, res) {
   return sendJson(res, 400, { ok: false, error: `Unknown POST action: ${action}` });
 }
 
-/* --- Feishu Enterprise Bitable Mode (available when STORAGE_MODE === 'feishu') --- */
+/* ==================== Feishu Enterprise Bitable Mode ==================== */
 let cachedToken = null;
 let tokenExpiresAt = 0;
 let cachedAppToken = process.env.FEISHU_APP_TOKEN || null;
@@ -426,6 +427,7 @@ async function feishuFetch(url, options = {}) {
 async function getTenantToken() {
   const appId = process.env.FEISHU_APP_ID;
   const appSecret = process.env.FEISHU_APP_SECRET;
+  if (!appId || !appSecret) throw new Error('FEISHU_APP_ID / FEISHU_APP_SECRET not configured');
   const now = Date.now();
   if (cachedToken && now < tokenExpiresAt) return cachedToken;
   const data = await feishuFetch('https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal', {
@@ -439,19 +441,387 @@ async function getTenantToken() {
 }
 
 async function getAppToken(token) {
+  if (process.env.FEISHU_APP_TOKEN) return process.env.FEISHU_APP_TOKEN;
   if (cachedAppToken) return cachedAppToken;
   const data = await feishuFetch(`https://open.feishu.cn/open-apis/wiki/v2/spaces/get_node?token=${encodeURIComponent(WIKI_TOKEN)}`, {
     headers: { Authorization: `Bearer ${token}` }
   });
-  cachedAppToken = data.data && data.data.node && data.data.node.obj_token;
+  const objToken = data.data && data.data.node && data.data.node.obj_token;
+  if (!objToken) throw new Error('Unable to resolve Bitable app_token');
+  cachedAppToken = objToken;
   return cachedAppToken;
+}
+
+async function listAllRecords(token, appToken, tableId) {
+  let items = [];
+  let pageToken = '';
+  let hasMore = true;
+  while (hasMore) {
+    const qs = new URLSearchParams({ page_size: '500' });
+    if (pageToken) qs.set('page_token', pageToken);
+    const data = await feishuFetch(
+      `https://open.feishu.cn/open-apis/bitable/v1/apps/${encodeURIComponent(appToken)}/tables/${encodeURIComponent(tableId)}/records?${qs.toString()}`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    items = items.concat((data.data && data.data.items) || []);
+    hasMore = Boolean(data.data && data.data.has_more);
+    pageToken = (data.data && data.data.page_token) || '';
+  }
+  return items;
+}
+
+function extractText(val) {
+  if (val == null) return '';
+  if (typeof val === 'string') return val.trim();
+  if (typeof val === 'number' || typeof val === 'boolean') return String(val);
+  if (Array.isArray(val)) return val.map(extractText).filter(Boolean).join('').trim();
+  if (typeof val === 'object') {
+    if (typeof val.text === 'string') return val.text.trim();
+    if (typeof val.name === 'string') return val.name.trim();
+    if (Array.isArray(val.value)) return extractText(val.value);
+    if (val.value != null) return extractText(val.value);
+  }
+  return '';
+}
+
+function extractArray(val) {
+  if (!val) return [];
+  if (Array.isArray(val)) return val.map(extractText).filter(Boolean);
+  const s = extractText(val);
+  return s ? s.split(/[,，]/).map((x) => x.trim()).filter(Boolean) : [];
+}
+
+function extractLinkIds(val) {
+  if (!val) return [];
+  if (Array.isArray(val)) {
+    const ids = [];
+    for (const item of val) {
+      if (typeof item === 'string' && item.startsWith('rec')) ids.push(item);
+      else if (item && Array.isArray(item.record_ids)) ids.push(...item.record_ids);
+      else if (item && typeof item.record_id === 'string') ids.push(item.record_id);
+    }
+    return ids;
+  }
+  if (typeof val === 'object') {
+    if (Array.isArray(val.link_record_ids)) return val.link_record_ids;
+    if (Array.isArray(val.record_ids)) return val.record_ids;
+  }
+  return [];
+}
+
+function msToDateStr(val) {
+  if (val == null || val === '') return '';
+  if (typeof val === 'string') {
+    const norm = val.replace(/\//g, '-').trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(norm)) return norm.slice(0, 10);
+    const n = Number(val);
+    if (!Number.isNaN(n) && n > 1000000000) val = n;
+    else return '';
+  }
+  if (typeof val === 'number') {
+    return new Date(val + 8 * 3600 * 1000).toISOString().slice(0, 10);
+  }
+  if (typeof val === 'object' && val.value != null) return msToDateStr(val.value);
+  return '';
+}
+
+function dateStrToMs(str) {
+  if (!str) return null;
+  const norm = String(str).replace(/\//g, '-').trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(norm)) return null;
+  return new Date(`${norm}T00:00:00+08:00`).getTime();
+}
+
+function mapSopTemplates(records) {
+  const map = {};
+  const idByType = {};
+  for (const r of records) {
+    const f = r.fields || {};
+    const type = extractText(f['具体信贷事项']);
+    if (!type) continue;
+    idByType[type] = r.record_id;
+    map[type] = {
+      recordId: r.record_id,
+      category: extractText(f['所属业务条线']),
+      steps: [
+        extractText(f['SOP步骤1']),
+        extractText(f['SOP步骤2']),
+        extractText(f['SOP步骤3']),
+        extractText(f['SOP步骤4'])
+      ].filter(Boolean),
+      cycle: extractText(f['默认循环周期']) || '无（一次性）'
+    };
+  }
+  return { map, idByType };
+}
+
+function mapCustomers(records) {
+  return records
+    .map((r) => {
+      const f = r.fields || {};
+      const name = extractText(f['客户简称/代号']);
+      if (!name) return null;
+      return {
+        id: r.record_id,
+        code: extractText(f['客户编号']) || r.record_id.slice(-6),
+        name,
+        category: extractText(f['所属业务条线']) || '自有信贷客户',
+        leadOwner: extractText(f['主办客户经理']) || '王子民',
+        status: extractText(f['客户状态']) || '存量授信',
+        creditLimit: Number(f['授信总额度(万元)']) || 0,
+        usedBalance: Number(f['当前用信余额(万元)']) || 0,
+        standardTypes: extractArray(f['常规必办事项']),
+        note: extractText(f['备注说明'])
+      };
+    })
+    .filter(Boolean);
+}
+
+function mapTasks(records, customers, sopMap) {
+  const custById = new Map(customers.map((c) => [c.id, c]));
+  const custByName = new Map(customers.map((c) => [c.name, c]));
+  return records
+    .map((r) => {
+      const f = r.fields || {};
+      const linkCustIds = extractLinkIds(f['所属客户']);
+      const linkedCust = linkCustIds.length ? custById.get(linkCustIds[0]) : null;
+      const rawCompany = extractText(f['客户简称/代号']);
+      const matchedCust = linkedCust || custByName.get(rawCompany) || null;
+      const company = (matchedCust && matchedCust.name) || rawCompany;
+      const type = extractText(f['具体信贷事项']) || '贷后检查';
+      const project = extractText(f['具体事项说明']);
+      if (!company && !project) return null;
+
+      const s1 = Boolean(f['SOP步骤1']);
+      const s2 = Boolean(f['SOP步骤2']);
+      const s3 = Boolean(f['SOP步骤3']);
+      const s4 = Boolean(f['SOP步骤4']);
+      const tplSteps = (sopMap[type] && sopMap[type].steps) || SOP_STEPS_SEED[type] || ['步骤1', '步骤2', '步骤3', '步骤4'];
+      const doneFlags = [s1, s2, s3, s4];
+      const checks = tplSteps.map((text, idx) => ({ text, done: Boolean(doneFlags[idx]) }));
+      const progress = Math.round((doneFlags.filter(Boolean).length / 4) * 100);
+
+      return {
+        recordId: r.record_id,
+        id: extractText(f['任务编号']) || r.record_id,
+        customerId: matchedCust ? matchedCust.id : (linkCustIds[0] || ''),
+        category: extractText(f['所属业务条线']) || (matchedCust && matchedCust.category) || '自有信贷客户',
+        owner: extractText(f['负责客户经理']) || (matchedCust && matchedCust.leadOwner) || '王子民',
+        type,
+        company: company || '未指定客户',
+        project: project || `${type}推进`,
+        startDate: msToDateStr(f['启动日期']),
+        dueDate: msToDateStr(f['到期时间']),
+        expectedDate: msToDateStr(f['预计办结时间']) || msToDateStr(f['到期时间']),
+        stage: extractText(f['当前推进阶段']) || '资料收集',
+        progress,
+        amount: Number(f['涉及/贴现金额(万元)']) || 0,
+        cycle: extractText(f['循环周期']) || '无（一次性）',
+        checks,
+        note: extractText(f['备注'])
+      };
+    })
+    .filter(Boolean);
+}
+
+function buildCustomerFields(c) {
+  return {
+    '客户简称/代号': String(c.name || '').trim(),
+    '所属业务条线': c.category || '自有信贷客户',
+    '主办客户经理': c.leadOwner || '王子民',
+    '客户状态': c.status || '存量授信',
+    '授信总额度(万元)': Number(c.creditLimit) || 0,
+    '当前用信余额(万元)': Number(c.usedBalance) || 0,
+    '常规必办事项': Array.isArray(c.standardTypes) ? c.standardTypes : [],
+    '备注说明': String(c.note || '')
+  };
+}
+
+function buildTaskFields(t, sopIdByType) {
+  const checks = Array.isArray(t.checks) ? t.checks : [];
+  const fields = {
+    '所属业务条线': t.category || '自有信贷客户',
+    '负责客户经理': t.owner || '王子民',
+    '具体信贷事项': t.type || '贷后检查',
+    '客户简称/代号': String(t.company || ''),
+    '具体事项说明': String(t.project || ''),
+    '当前推进阶段': t.stage === '已完成' ? '已办结' : (t.stage || '资料收集'),
+    'SOP步骤1': Boolean(checks[0] && checks[0].done),
+    'SOP步骤2': Boolean(checks[1] && checks[1].done),
+    'SOP步骤3': Boolean(checks[2] && checks[2].done),
+    'SOP步骤4': Boolean(checks[3] && checks[3].done),
+    '循环周期': t.cycle || '无（一次性）',
+    '备注': String(t.note != null ? t.note : '')
+  };
+  if (t.customerId && String(t.customerId).startsWith('rec')) {
+    fields['所属客户'] = [t.customerId];
+  }
+  const sopRecId = sopIdByType && sopIdByType[t.type];
+  if (sopRecId) {
+    fields['关联SOP模板'] = [sopRecId];
+  }
+  const sMs = dateStrToMs(t.startDate);
+  const dMs = dateStrToMs(t.dueDate);
+  const eMs = dateStrToMs(t.expectedDate);
+  if (sMs !== null) fields['启动日期'] = sMs;
+  if (dMs !== null) fields['到期时间'] = dMs;
+  if (eMs !== null) fields['预计办结时间'] = eMs;
+  const amt = Number(t.amount);
+  fields['涉及/贴现金额(万元)'] = amt > 0 ? amt : null;
+  return fields;
+}
+
+async function loadFeishuSnapshot(token, appToken) {
+  const [custRecs, taskRecs, sopRecs] = await Promise.all([
+    listAllRecords(token, appToken, CUST_TABLE_ID),
+    listAllRecords(token, appToken, TASK_TABLE_ID),
+    listAllRecords(token, appToken, SOP_TABLE_ID)
+  ]);
+  const { map: sopTemplates, idByType } = mapSopTemplates(sopRecs);
+  const customers = mapCustomers(custRecs);
+  const tasks = mapTasks(taskRecs, customers, sopTemplates);
+  return { customers, tasks, sopTemplates, idByType, taskRecs };
+}
+
+async function handleFeishuGet(action, res) {
+  if (action !== 'load') return sendJson(res, 400, { ok: false, error: `Unknown action: ${action}` });
+  const token = await getTenantToken();
+  const appToken = await getAppToken(token);
+  const snap = await loadFeishuSnapshot(token, appToken);
+  return sendJson(res, 200, {
+    ok: true,
+    mode: 'feishu',
+    customers: snap.customers,
+    tasks: snap.tasks,
+    sopTemplates: snap.sopTemplates,
+    syncedAt: new Date().toISOString()
+  });
+}
+
+async function handleFeishuPost(action, data, res) {
+  const token = await getTenantToken();
+  const appToken = await getAppToken(token);
+  const base = `https://open.feishu.cn/open-apis/bitable/v1/apps/${encodeURIComponent(appToken)}/tables`;
+
+  if (action === 'upsert_customer') {
+    const c = data || {};
+    const fields = buildCustomerFields(c);
+    const isUpdate = typeof c.id === 'string' && c.id.startsWith('rec');
+    const endpoint = isUpdate
+      ? `${base}/${encodeURIComponent(CUST_TABLE_ID)}/records/${encodeURIComponent(c.id)}`
+      : `${base}/${encodeURIComponent(CUST_TABLE_ID)}/records`;
+    await feishuFetch(endpoint, {
+      method: isUpdate ? 'PUT' : 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields })
+    });
+  } else if (action === 'delete_customer') {
+    if (!data || !String(data.id || '').startsWith('rec')) {
+      return sendJson(res, 400, { ok: false, error: 'Missing customer record_id' });
+    }
+    await feishuFetch(`${base}/${encodeURIComponent(CUST_TABLE_ID)}/records/${encodeURIComponent(data.id)}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  } else if (action === 'upsert_task') {
+    const sopRecs = await listAllRecords(token, appToken, SOP_TABLE_ID);
+    const { idByType } = mapSopTemplates(sopRecs);
+    const t = data || {};
+    const fields = buildTaskFields(t, idByType);
+    const isUpdate = typeof t.recordId === 'string' && t.recordId.startsWith('rec');
+    const endpoint = isUpdate
+      ? `${base}/${encodeURIComponent(TASK_TABLE_ID)}/records/${encodeURIComponent(t.recordId)}`
+      : `${base}/${encodeURIComponent(TASK_TABLE_ID)}/records`;
+    await feishuFetch(endpoint, {
+      method: isUpdate ? 'PUT' : 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields })
+    });
+  } else if (action === 'delete_task') {
+    const recId = data && (data.recordId || data.id);
+    if (!recId || !String(recId).startsWith('rec')) {
+      return sendJson(res, 400, { ok: false, error: 'Missing task record_id' });
+    }
+    await feishuFetch(`${base}/${encodeURIComponent(TASK_TABLE_ID)}/records/${encodeURIComponent(recId)}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  } else if (action === 'batch_create_tasks') {
+    const list = Array.isArray(data && data.tasks) ? data.tasks : [];
+    if (!list.length) return sendJson(res, 400, { ok: false, error: 'Empty tasks list' });
+    const sopRecs = await listAllRecords(token, appToken, SOP_TABLE_ID);
+    const { idByType } = mapSopTemplates(sopRecs);
+    const records = list.map((item) => ({ fields: buildTaskFields(item, idByType) }));
+    await feishuFetch(`${base}/${encodeURIComponent(TASK_TABLE_ID)}/records/batch_create`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ records })
+    });
+  } else if (action === 'recur_task') {
+    const recId = data && (data.recordId || data.id);
+    const cyc = (data && data.cycle) || '每季(+3月)';
+    const snapBefore = await loadFeishuSnapshot(token, appToken);
+    const t = snapBefore.tasks.find((x) => x.recordId === recId || x.id === recId);
+    if (!t) return sendJson(res, 404, { ok: false, error: 'Task not found in Feishu' });
+
+    const doneTask = {
+      ...t,
+      stage: '已办结',
+      cycle: cyc,
+      checks: [0, 1, 2, 3].map((i) => ({ text: (t.checks[i] && t.checks[i].text) || '', done: true }))
+    };
+    await feishuFetch(`${base}/${encodeURIComponent(TASK_TABLE_ID)}/records/${encodeURIComponent(t.recordId)}`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields: buildTaskFields(doneTask, snapBefore.idByType) })
+    });
+
+    const months = cyc.includes('1月') ? 1 : (cyc.includes('3月') ? 3 : (cyc.includes('6月') ? 6 : 12));
+    const nextDue = addMonthsStr(t.dueDate, months);
+    const suggest = suggestWorkdayStr(nextDue);
+    const nextTask = {
+      customerId: t.customerId,
+      category: t.category,
+      owner: t.owner,
+      type: t.type,
+      company: t.company,
+      project: String(t.project || '').replace('（下期）', '') + '（下期）',
+      startDate: addDaysStr(nextDue, -30),
+      dueDate: nextDue,
+      expectedDate: suggest,
+      stage: '资料收集',
+      amount: t.amount,
+      cycle: cyc,
+      checks: seedChecks(t.type, 0),
+      note: suggest !== nextDue ? `由上期顺延生成；下期撞周末，自动提前至${suggest}` : '由上期顺延生成'
+    };
+    await feishuFetch(`${base}/${encodeURIComponent(TASK_TABLE_ID)}/records`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields: buildTaskFields(nextTask, snapBefore.idByType) })
+    });
+  } else {
+    return sendJson(res, 400, { ok: false, error: `Unknown POST action: ${action}` });
+  }
+
+  const snap = await loadFeishuSnapshot(token, appToken);
+  return sendJson(res, 200, {
+    ok: true,
+    mode: 'feishu',
+    customers: snap.customers,
+    tasks: snap.tasks,
+    sopTemplates: snap.sopTemplates,
+    syncedAt: new Date().toISOString()
+  });
 }
 
 module.exports = async (req, res) => {
   try {
     const redis = getRedisCreds();
-    const useFeishu = process.env.STORAGE_MODE === 'feishu' || (!redis.url && Boolean(process.env.FEISHU_APP_ID && process.env.FEISHU_APP_SECRET));
-    const mode = (redis.url && redis.token && process.env.STORAGE_MODE !== 'feishu') ? 'cloud_kv' : (useFeishu ? 'feishu' : 'none');
+    const hasFeishu = Boolean(process.env.FEISHU_APP_ID && process.env.FEISHU_APP_SECRET);
+    const mode = (process.env.STORAGE_MODE === 'feishu' && hasFeishu)
+      ? 'feishu'
+      : ((redis.url && redis.token) ? 'cloud_kv' : (hasFeishu ? 'feishu' : 'none'));
 
     if (req.method === 'GET') {
       const url = new URL(req.url, 'http://localhost');
@@ -471,14 +841,8 @@ module.exports = async (req, res) => {
         return sendJson(res, 401, { ok: false, error: '团队访问口令无效或未提供' });
       }
 
-      if (mode === 'cloud_kv') {
-        return await handleKvGet(action, res);
-      }
-      if (mode === 'feishu') {
-        const token = await getTenantToken();
-        const appToken = await getAppToken(token);
-        return sendJson(res, 200, { ok: true, mode: 'feishu', appToken });
-      }
+      if (mode === 'feishu') return await handleFeishuGet(action, res);
+      if (mode === 'cloud_kv') return await handleKvGet(action, res);
       return sendJson(res, 500, { ok: false, error: 'No cloud storage backend configured' });
     }
 
@@ -488,10 +852,9 @@ module.exports = async (req, res) => {
       }
       const body = await readJsonBody(req);
       const { action, data } = body || {};
-      if (mode === 'cloud_kv') {
-        return await handleKvPost(action, data, res);
-      }
-      return sendJson(res, 501, { ok: false, error: 'Cloud KV not active' });
+      if (mode === 'feishu') return await handleFeishuPost(action, data, res);
+      if (mode === 'cloud_kv') return await handleKvPost(action, data, res);
+      return sendJson(res, 501, { ok: false, error: 'No cloud storage backend configured' });
     }
 
     return sendJson(res, 405, { ok: false, error: 'Method not allowed' });

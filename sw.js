@@ -1,4 +1,4 @@
-const CACHE_NAME = 'credit-cmd-v3';
+const CACHE_NAME = 'credit-cmd-v4';
 const PRECACHE_URLS = [
   './',
   './index.html',

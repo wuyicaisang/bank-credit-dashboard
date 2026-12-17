@@ -712,7 +712,7 @@
   <div class="cmd-actions">
     <button class="btn btn-xs btn-primary hidden" id="btnSyncNow">🔄 立即同步</button>
     <button class="btn btn-xs btn-success" id="btnInstallPwa">📱 安装到手机</button>
-    <a class="btn btn-xs" href="https://my.feishu.cn/wiki/RK4OwEMAFi9doRk1CKrcF3oqnqg?table=blkDjGQnh3LksSdc" target="_blank" rel="noopener">🔗 打开飞书大屏</a>
+    <a class="btn btn-xs" id="feishuLinkBtn" href="https://bcnvc3fkgbvr.feishu.cn/wiki/QXv0wGb63iTGJfkUkIzcgOAlnMb" target="_blank" rel="noopener">🔗 打开飞书企业版</a>
     <button class="btn btn-xs" id="btnPrivacyToggle">脱敏投屏：关</button>
     <button class="btn btn-xs" id="btnPinToggle">🔒 锁屏口令</button>
     <button class="btn btn-xs" id="btnBackupJson">备份/恢复JSON</button>
@@ -1418,7 +1418,7 @@
       saveState();
       renderAll();
       const nowStr = new Date().toTimeString().slice(0, 8);
-      const okLabel = cloudModeType === 'cloud_kv' ? `☁ 云端多端实时同步 · ${nowStr}` : `飞书云端实时同步 · ${nowStr}`;
+      const okLabel = cloudModeType === 'cloud_kv' ? `☁ 云端多端实时同步 · ${nowStr}` : `🔗 飞书企业版实时双向同步 · ${nowStr}`;
       updateSyncPill(okLabel, true);
       return { ok: true };
     } catch (err) {
@@ -1448,7 +1448,7 @@
         saveState();
         renderAll();
         const nowStr = new Date().toTimeString().slice(0, 8);
-        updateSyncPill(cloudModeType === 'cloud_kv' ? `☁ 云端多端实时同步 · ${nowStr}` : `飞书云端实时同步 · ${nowStr}`, true);
+        updateSyncPill(cloudModeType === 'cloud_kv' ? `☁ 云端多端实时同步 · ${nowStr}` : `🔗 飞书企业版实时双向同步 · ${nowStr}`, true);
       } else {
         await loadFromCloud(true);
       }
