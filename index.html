@@ -719,6 +719,9 @@
   .wl-score-pos { color: var(--accent); font-weight: 700; }
   .wl-score-new { color: #f97316; font-weight: 700; }
 
+  .period-tabs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-right: 4px; }
+  .period-btn { white-space: nowrap; }
+
   .hidden { display: none !important; }
   .empty-state { text-align: center; padding: 30px 16px; color: var(--text-muted); font-size: 13px; }
 </style>
@@ -788,6 +791,11 @@
       <button class="tab-btn" data-view="table">全量台账明细</button>
     </div>
     <div class="filters">
+      <div class="period-tabs" id="periodTabs" role="group" aria-label="季度周期筛选">
+        <button class="btn btn-xs btn-primary period-btn" data-period="current_q" id="btnPeriodCur">本季任务</button>
+        <button class="btn btn-xs period-btn" data-period="next_q" id="btnPeriodNext">下季预览</button>
+        <button class="btn btn-xs period-btn" data-period="all" id="btnPeriodAll">全年全量</button>
+      </div>
       <select class="select" id="filterCategory" aria-label="按业务条线筛选">
         <option value="all">全部四大业务条线</option>
         <option value="大客户中心挂钩">大客户中心挂钩</option>
@@ -797,11 +805,12 @@
       </select>
       <select class="select" id="filterOwner" aria-label="按客户经理筛选"></select>
       <select class="select" id="filterType" aria-label="按信贷事项筛选">
-        <option value="all">全部12类信贷事项</option>
+        <option value="all">全部信贷事项</option>
         <option value="年度评级">年度评级</option>
         <option value="授信续期">授信续期</option>
         <option value="押品重评">押品重评</option>
         <option value="还款付息">还款付息</option>
+        <option value="十二级分类">十二级分类</option>
         <option value="贷后检查">贷后检查</option>
         <option value="五级分类/风控">五级分类/风控</option>
         <option value="抵押/保险/年检">抵押/保险/年检</option>
@@ -813,8 +822,8 @@
       </select>
       <select class="select" id="filterRisk" aria-label="按进度状态筛选">
         <option value="all">全部进度状态</option>
-        <option value="urgent">临期/已逾期（≤7天）</option>
-        <option value="weekend">撞周末/节假日需提前</option>
+        <option value="urgent">临期/已逾期（按业务预警窗口）</option>
+        <option value="weekend">预警窗内撞周末需提前</option>
         <option value="delay">预计超期延误</option>
         <option value="active">在办中（未办结）</option>
         <option value="done">已办结</option>
@@ -1131,6 +1140,7 @@
             <option value="授信续期">授信续期</option>
             <option value="押品重评">押品重评</option>
             <option value="还款付息">还款付息</option>
+            <option value="十二级分类">十二级分类</option>
             <option value="贷后检查">贷后检查</option>
             <option value="五级分类/风控">五级分类/风控</option>
             <option value="抵押/保险/年检">抵押/保险/年检</option>
@@ -1442,6 +1452,7 @@
     '授信续期':     { color: '#a78bfa', badge: 'b-credit', cycle: '每年(+12月)' },
     '押品重评':     { color: '#f59e0b', badge: 'b-collateral', cycle: '每年(+12月)' },
     '还款付息':     { color: '#ff4d6d', badge: 'b-repay', cycle: '每季(+3月)' },
+    '十二级分类':   { color: '#14b8a6', badge: 'b-post', cycle: '每月(+1月)' },
     '贷后检查':     { color: '#ec4899', badge: 'b-post', cycle: '每季(+3月)' },
     '五级分类/风控': { color: '#fb7185', badge: 'b-repay', cycle: '每季(+3月)' },
     '抵押/保险/年检': { color: '#c084fc', badge: 'b-credit', cycle: '每年(+12月)' },
@@ -1457,6 +1468,7 @@
     '授信续期':     ['启动续期尽调与额度测算', '撰写授信调查报告', '报送审查审批会议', '落实批复条件并生效'],
     '押品重评':     ['委托评估机构现场查勘', '核对重评价值与抵押率', '系统录入重评报告', '完成押品价值重估审批'],
     '还款付息':     ['提前通知客户备足资金', '核对结算账户余额', '跟踪扣款或还旧借新', '确认本息结清零逾期'],
+    '十二级分类':   ['核查本月贷款余额与还本付息情况', '核对企业经营动态与风险信号', '系统填报并提交十二级分类初分', '完成十二级分类认定与归档'],
     '贷后检查':     ['核查资金流向与回单', '实地走访核验经营情况', '撰写贷后检查报告', '系统提交贷后归档'],
     '五级分类/风控': ['排查涉诉与工商舆情', '评估现金流与偿债能力', '提交五级分类认定', '完成风控措施落实'],
     '抵押/保险/年检': ['核查押品保险与他项权证', '督促客户续保或年检', '反洗钱受益所有人核验', '影像资料归档入库'],
@@ -1648,6 +1660,7 @@
   let tasks = [];
   let members = [];
   let currentView = 'overview';
+  let periodScope = 'current_q';
   let ganttDays = 30;
   let overviewGanttDays = 21;
   let rightChartDim = 'category';
@@ -1702,22 +1715,68 @@
     return { isNonWorkday: false, label: getWeekdayCN(dateStr), suggestDate: dateStr };
   }
 
+  function getQuarterRange(baseDateStr, offsetQuarters = 0) {
+    const dt = parseDate(baseDateStr);
+    const totalQ = dt.getFullYear() * 4 + Math.floor(dt.getMonth() / 3) + offsetQuarters;
+    const year = Math.floor(totalQ / 4);
+    const q = (totalQ % 4) + 1;
+    const startM = (q - 1) * 3;
+    const start = formatDate(new Date(year, startM, 1));
+    const end = formatDate(new Date(year, startM + 3, 0));
+    return { year, q, label: `${year} Q${q}`, start, end };
+  }
+
+  function isTaskInPeriod(t, scope) {
+    if (scope === 'all' || !t.dueDate) return true;
+    const cur = getQuarterRange(TODAY_STR, 0);
+    if (scope === 'current_q') {
+      return (t.dueDate >= cur.start && t.dueDate <= cur.end) || (!analyzeTask(t).isDone && t.dueDate < cur.start);
+    }
+    if (scope === 'next_q') {
+      const next = getQuarterRange(TODAY_STR, 1);
+      return t.dueDate >= next.start && t.dueDate <= next.end;
+    }
+    return true;
+  }
+
+  function getScopedTasks() {
+    return tasks.filter(t => isTaskInPeriod(t, periodScope));
+  }
+
+  function nextMonthEndLocal(dateStr) {
+    const dt = parseDate(dateStr || TODAY_STR);
+    return formatDate(new Date(dt.getFullYear(), dt.getMonth() + 2, 0));
+  }
+
+  function getAlertWindowDays(type) {
+    if (type === '还款付息' || type === '贷款到期还本') return 15;
+    if (type === '押品重评' || type === '年度评级' || type === '授信续期') return 60;
+    if (type === '十二级分类') return 7;
+    return 7;
+  }
+
   function analyzeTask(t) {
     const isDone = t.stage === '已办结' || t.stage === '已完成' || Number(t.progress) >= 100;
     const nonWork = getWeekendHolidayInfo(t.dueDate);
     const effectiveDue = nonWork.suggestDate;
     const daysLeft = diffDays(TODAY_STR, effectiveDue);
+    const alertWindow = getAlertWindowDays(t.type);
     const isDelayRisk = !isDone && t.expectedDate && diffDays(t.dueDate, t.expectedDate) > 0;
     const isOverdue = !isDone && daysLeft < 0;
-    const isWeekendAlert = !isDone && nonWork.isNonWorkday && daysLeft <= 7;
-    const isUrgent = !isDone && daysLeft <= 7;
+    const isUrgent = !isDone && daysLeft <= alertWindow;
+    const isWeekendAlert = !isDone && nonWork.isNonWorkday && daysLeft <= alertWindow;
     let levelText = '🟢 正常推进';
     if (isDone) levelText = '✅ 已办结';
     else if (isOverdue) levelText = '🔴 已逾期';
     else if (isWeekendAlert) levelText = '🟠 撞周末须提前';
     else if (isDelayRisk) levelText = '🔴 预计超期';
-    else if (isUrgent) levelText = '🟡 7日临期加急';
-    return { isDone, effectiveDue, daysLeft, nonWork, isDelayRisk, isOverdue, isWeekendAlert, isUrgent, levelText };
+    else if (isUrgent) {
+      if (t.type === '十二级分类') levelText = '🟡 月末最后一周';
+      else if (alertWindow === 15) levelText = '🟡 半月临期提醒';
+      else if (alertWindow === 60) levelText = '🟡 两月临期提醒';
+      else levelText = '🟡 7日临期加急';
+    }
+    return { isDone, effectiveDue, daysLeft, alertWindow, nonWork, isDelayRisk, isOverdue, isWeekendAlert, isUrgent, levelText };
   }
 
   function getCustomerById(cid, fallbackName) {
@@ -1809,13 +1868,15 @@
     const kw = document.getElementById('filterSearch').value.trim().toLowerCase();
 
     return tasks.filter(t => {
+      const bypassPeriod = (risk === 'urgent' || risk === 'weekend');
+      if (!bypassPeriod && !isTaskInPeriod(t, periodScope)) return false;
       const cust = getCustomerById(t.customerId, t.company);
       if (cat !== 'all' && t.category !== cat) return false;
       if (owner !== 'all' && t.owner !== owner && (!cust || cust.leadOwner !== owner)) return false;
       if (type !== 'all' && t.type !== type) return false;
       const info = analyzeTask(t);
       if (risk === 'urgent' && !info.isUrgent) return false;
-      if (risk === 'weekend' && !(info.nonWork.isNonWorkday && !info.isDone)) return false;
+      if (risk === 'weekend' && !info.isWeekendAlert) return false;
       if (risk === 'delay' && !info.isDelayRisk) return false;
       if (risk === 'active' && info.isDone) return false;
       if (risk === 'done' && !info.isDone) return false;
@@ -1875,7 +1936,7 @@
 
   function renderAlertStrip() {
     const alerts = tasks.map(t => ({ t, info: analyzeTask(t) }))
-      .filter(x => !x.info.isDone && (x.info.isUrgent || x.info.nonWork.isNonWorkday || x.info.isDelayRisk))
+      .filter(x => !x.info.isDone && (x.info.isUrgent || x.info.isDelayRisk))
       .sort((a, b) => a.info.daysLeft - b.info.daysLeft);
 
     const badge = document.getElementById('alertCountBadge');
@@ -1883,7 +1944,7 @@
     if (!alerts.length) {
       badge.textContent = '进度正常';
       badge.style.background = 'var(--success)';
-      box.innerHTML = '<span>当前无 7 日临期、撞周末或预计超期风险。</span>';
+      box.innerHTML = '<span>当前预警窗口内无临期事项（还款15天 · 评级/授信/押品60天 · 分类月末最后一周）。</span>';
       return;
     }
     badge.textContent = `临期预警 ${alerts.length} 项`;
@@ -1897,30 +1958,38 @@
   }
 
   function renderKPIs() {
-    const total = tasks.length;
-    let urgentCnt = 0, weekendCnt = 0, doneCnt = 0, progSum = 0;
-    let repayAmt = 0, repayCnt = 0, billAmt = 0;
-    const totalCredit = customers.reduce((s, c) => s + (Number(c.creditLimit) || 0), 0);
-    const totalUsed = customers.reduce((s, c) => s + (Number(c.usedBalance) || 0), 0);
-    const riskCustCnt = customers.filter(c => analyzeCustomer(c).hasRisk).length;
-
-    tasks.forEach(t => {
+    const curQ = getQuarterRange(TODAY_STR, 0);
+    const nextQ = getQuarterRange(TODAY_STR, 1);
+    const periodLabel = periodScope === 'current_q' ? `本季(${curQ.label})` : (periodScope === 'next_q' ? `下季(${nextQ.label})` : '全年');
+    const scoped = getScopedTasks();
+    const total = scoped.length;
+    let doneCnt = 0, progSum = 0, repayAmt = 0, repayCnt = 0, billAmt = 0;
+    scoped.forEach(t => {
       const info = analyzeTask(t);
       progSum += Number(t.progress) || 0;
       if (info.isDone) doneCnt++;
-      if (info.isUrgent) urgentCnt++;
-      if (!info.isDone && info.nonWork.isNonWorkday) weekendCnt++;
       if (t.type === '还款付息' && !info.isDone) { repayCnt++; repayAmt += Number(t.amount) || 0; }
       if (t.category === '票据客户') { billAmt += Number(t.amount) || 0; }
     });
+
+    let urgentCnt = 0, weekendCnt = 0;
+    tasks.forEach(t => {
+      const info = analyzeTask(t);
+      if (info.isUrgent) urgentCnt++;
+      if (info.isWeekendAlert) weekendCnt++;
+    });
+
+    const totalCredit = customers.reduce((s, c) => s + (Number(c.creditLimit) || 0), 0);
+    const totalUsed = customers.reduce((s, c) => s + (Number(c.usedBalance) || 0), 0);
+    const riskCustCnt = customers.filter(c => analyzeCustomer(c).hasRisk).length;
     const avgProg = total ? Math.round(progSum / total) : 0;
-    document.getElementById('overallBuildPct').textContent = `整体进度 ${avgProg}%`;
+    document.getElementById('overallBuildPct').textContent = `${periodLabel}进度 ${avgProg}%`;
 
     const cards = [
-      { label: '在办 / 总任务数', value: `${total - doneCnt} / ${total}`, foot: `已办结 ${doneCnt} · 均进度 ${avgProg}%`, color: 'var(--accent)', action: 'reset' },
-      { label: '7日临期加急预警', value: urgentCnt, foot: `涉及 ${riskCustCnt} 户预警客户（去重）`, color: 'var(--danger)', action: 'urgent' },
-      { label: '撞周末需提前', value: weekendCnt, foot: '自动提前至周五前对接', color: 'var(--gold)', action: 'weekend' },
-      { label: '待还款付息(万)', value: privacyMask ? '***万' : repayAmt.toLocaleString(), foot: `共 ${repayCnt} 笔未结清节点`, color: 'var(--purple)', action: 'repay' },
+      { label: `${periodLabel}在办 / 总任务`, value: `${total - doneCnt} / ${total}`, foot: `已办结 ${doneCnt} · 均进度 ${avgProg}%`, color: 'var(--accent)', action: 'reset' },
+      { label: '临期预警（分业务）', value: urgentCnt, foot: `涉及 ${riskCustCnt} 户 · 还款15天/评级授信押品60天/分类月末周`, color: 'var(--danger)', action: 'urgent' },
+      { label: '预警窗内撞周末', value: weekendCnt, foot: '自动提前至周五前对接', color: 'var(--gold)', action: 'weekend' },
+      { label: '待还款付息(万)', value: privacyMask ? '***万' : repayAmt.toLocaleString(), foot: `${periodLabel} ${repayCnt} 笔未结清`, color: 'var(--purple)', action: 'repay' },
       { label: '票据贴现规模(万)', value: privacyMask ? '***万' : billAmt.toLocaleString(), foot: `含贴现与贸易背景归档`, color: '#fb923c', action: 'bill' },
       { label: '在管客户授信(万·去重)', value: privacyMask ? '***万' : totalCredit.toLocaleString(), foot: privacyMask ? `${customers.length} 户` : `${customers.length} 户 · 用信 ${totalUsed.toLocaleString()}万`, color: 'var(--success)', action: 'customers' }
     ];
@@ -1936,11 +2005,12 @@
 
   function renderSectionTowers() {
     const activeCat = document.getElementById('filterCategory').value;
+    const scoped = getScopedTasks();
     document.getElementById('catBar').innerHTML = Object.keys(CATEGORY_META).map(cat => {
       const meta = CATEGORY_META[cat];
-      const list = tasks.filter(t => t.category === cat);
+      const list = scoped.filter(t => t.category === cat);
       const custCnt = customers.filter(c => c.category === cat).length;
-      const urgentCnt = list.filter(t => analyzeTask(t).isUrgent).length;
+      const urgentCnt = tasks.filter(t => t.category === cat && analyzeTask(t).isUrgent).length;
       const avg = list.length ? Math.round(list.reduce((s, t) => s + Number(t.progress), 0) / list.length) : 0;
       const sumCredit = customers.filter(c => c.category === cat).reduce((s, c) => s + (Number(c.creditLimit) || 0), 0);
 
@@ -1965,9 +2035,10 @@
   }
 
   function renderCrewList() {
+    const scoped = getScopedTasks();
     document.getElementById('crewList').innerHTML = members.map(m => {
-      const list = tasks.filter(t => t.owner === m);
-      const urgent = list.filter(t => analyzeTask(t).isUrgent).length;
+      const list = scoped.filter(t => t.owner === m);
+      const urgent = tasks.filter(t => t.owner === m && analyzeTask(t).isUrgent).length;
       const done = list.filter(t => analyzeTask(t).isDone).length;
       const avg = list.length ? Math.round(list.reduce((s, t) => s + Number(t.progress), 0) / list.length) : 0;
       return `
@@ -1988,12 +2059,12 @@
 
   function renderSafetyList() {
     const alerts = tasks.map(t => ({ t, info: analyzeTask(t) }))
-      .filter(x => !x.info.isDone && (x.info.isUrgent || x.info.nonWork.isNonWorkday || x.info.isDelayRisk))
+      .filter(x => !x.info.isDone && (x.info.isUrgent || x.info.isDelayRisk))
       .sort((a, b) => a.info.daysLeft - b.info.daysLeft);
 
     const box = document.getElementById('safetyList');
     if (!alerts.length) {
-      box.innerHTML = `<div class="empty-state">当前无临期或撞周末督办事项。</div>`;
+      box.innerHTML = `<div class="empty-state">当前预警窗口内无临期督办事项。</div>`;
       return;
     }
     box.innerHTML = alerts.map(({ t, info }) => {
@@ -2803,6 +2874,14 @@
   }
 
   function renderAll() {
+    const curQ = getQuarterRange(TODAY_STR, 0);
+    const nextQ = getQuarterRange(TODAY_STR, 1);
+    const bCur = document.getElementById('btnPeriodCur');
+    const bNext = document.getElementById('btnPeriodNext');
+    if (bCur) bCur.textContent = `本季 (${curQ.label})`;
+    if (bNext) bNext.textContent = `下季 (${nextQ.label})`;
+    document.querySelectorAll('.period-btn').forEach(b => b.classList.toggle('btn-primary', b.dataset.period === periodScope));
+
     populateSelects();
     renderAlertStrip();
     renderKPIs();
@@ -3081,9 +3160,9 @@
 
   function buildWeChatBrief(useMask) {
     const alerts = tasks.map(t => ({ t, info: analyzeTask(t) }))
-      .filter(x => !x.info.isDone && (x.info.isUrgent || x.info.nonWork.isNonWorkday || x.info.isDelayRisk))
+      .filter(x => !x.info.isDone && (x.info.isUrgent || x.info.isDelayRisk))
       .sort((a, b) => a.info.daysLeft - b.info.daysLeft);
-    if (!alerts.length) return `【对公信贷团队每日到期预警播报｜${TODAY_STR}】\n今日无 7 日临期、撞周末或预计超期事项。`;
+    if (!alerts.length) return `【对公信贷团队每日到期预警播报｜${TODAY_STR}】\n当前预警窗口内无临期事项（还款15天 · 评级/授信/押品60天 · 分类月末最后一周）。`;
 
     const byOwner = {};
     alerts.forEach(item => { (byOwner[item.t.owner] = byOwner[item.t.owner] || []).push(item); });
@@ -3176,7 +3255,14 @@
     document.getElementById('btnFilterUrgent').addEventListener('click', () => {
       document.getElementById('filterRisk').value = 'urgent';
       renderAll();
-      showToast('已筛选：7日内临期及逾期预警');
+      showToast('已筛选：分业务预警窗口内临期及逾期');
+    });
+
+    document.querySelectorAll('.period-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        periodScope = btn.dataset.period;
+        renderAll();
+      });
     });
 
     document.getElementById('btnCustFilterRisk').addEventListener('click', e => {
@@ -3277,17 +3363,20 @@
         return;
       }
 
-      const nextDue = addMonths(t.dueDate, months);
+      const is12Class = t.type === '十二级分类';
+      const nextDue = is12Class ? nextMonthEndLocal(t.dueDate) : addMonths(t.dueDate, months);
       const nextInfo = getWeekendHolidayInfo(nextDue);
       tasks.push({
         id: `BG-${String(tasks.length + 1).padStart(4, '0')}`,
         customerId: t.customerId, category: t.category, owner: t.owner, type: t.type,
         company: t.company, project: t.project.replace('（下期）','') + '（下期）',
-        startDate: addDays(nextDue, -30), dueDate: nextDue,
-        expectedDate: nextInfo.suggestDate,
+        startDate: addDays(nextDue, is12Class ? -7 : -30), dueDate: nextDue,
+        expectedDate: is12Class ? nextDue : nextInfo.suggestDate,
         stage: '资料收集', progress: 0, amount: t.amount, cycle: cyc,
         checks: buildChecks(t.type, 0),
-        note: nextInfo.isNonWorkday ? `由上期顺延生成；下期撞${nextInfo.label}，建议${nextInfo.suggestDate}前完成` : '由上期顺延生成'
+        note: is12Class
+          ? '由上期顺延至下月底前完成（月末最后一周提醒，不计入工作量）'
+          : (nextInfo.isNonWorkday ? `由上期顺延生成；下期撞${nextInfo.label}，建议${nextInfo.suggestDate}前完成` : '由上期顺延生成')
       });
       saveState(); closeModal('recurModal'); renderAll();
       showToast(`已办结本期并排期下期（到期 ${nextDue}）`);

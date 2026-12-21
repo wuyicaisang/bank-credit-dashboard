@@ -21,7 +21,8 @@ const SOP_STEPS_SEED = {
   '贴现出账': ['查验票面要素与背书连续', '核对增值税发票与合同', '完成利率定价与审批', '贴现资金出账'],
   '资料归档': ['回收贸易合同与发票原件', '核对发票真伪与查重', '扫描上传影像系统', '纸质档案移交入库'],
   '开户与尽调': ['预约核实经营场地', '协助开立对公结算户', '收集基础尽调资料', '完成初筛与方案拟定'],
-  '新客申报投放': ['撰写授信申报材料', '落实担保与审批条件', '签署借款与担保合同', '完成首笔信贷投放']
+  '新客申报投放': ['撰写授信申报材料', '落实担保与审批条件', '签署借款与担保合同', '完成首笔信贷投放'],
+  '十二级分类': ['核查本月贷款余额与还本付息情况', '核对企业经营动态与风险信号', '系统填报并提交十二级分类初分', '完成十二级分类认定与归档']
 };
 
 function seedChecks(type, doneCount) {
@@ -125,6 +126,14 @@ function addDaysStr(dateStr, days) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(norm)) return '2027-01-01';
   const [y, m, d] = norm.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return dt.toISOString().slice(0, 10);
+}
+
+function nextMonthEndStr(dateStr) {
+  const norm = String(dateStr || '').slice(0, 10);
+  const [y, m] = /^\d{4}-\d{2}-\d{2}$/.test(norm) ? norm.split('-').map(Number) : [2026, 12];
+  // Last day of (month + 1): day 0 of (m + 1) in 0-indexed UTC month
+  const dt = new Date(Date.UTC(y, m + 1, 0));
   return dt.toISOString().slice(0, 10);
 }
 
@@ -359,8 +368,9 @@ async function handleKvPost(action, data, res) {
     if (Array.isArray(t.checks)) t.checks.forEach((c) => { c.done = true; });
 
     const months = cyc.includes('1月') ? 1 : (cyc.includes('3月') ? 3 : (cyc.includes('6月') ? 6 : 12));
-    const nextDue = addMonthsStr(t.dueDate, months);
-    const suggest = suggestWorkdayStr(nextDue);
+    const is12Class = t.type === '十二级分类';
+    const nextDue = is12Class ? nextMonthEndStr(t.dueDate) : addMonthsStr(t.dueDate, months);
+    const suggest = is12Class ? nextDue : suggestWorkdayStr(nextDue);
     state.tasks.push({
       id: nextCodeNum(state.tasks, 'BG', 'id'),
       customerId: t.customerId,
@@ -369,7 +379,7 @@ async function handleKvPost(action, data, res) {
       type: t.type,
       company: t.company,
       project: String(t.project || '').replace('（下期）', '') + '（下期）',
-      startDate: addDaysStr(nextDue, -30),
+      startDate: addDaysStr(nextDue, is12Class ? -7 : -30),
       dueDate: nextDue,
       expectedDate: suggest,
       stage: '资料收集',
@@ -377,7 +387,9 @@ async function handleKvPost(action, data, res) {
       amount: Number(t.amount) || 0,
       cycle: cyc,
       checks: seedChecks(t.type, 0),
-      note: suggest !== nextDue ? `由上期顺延生成；下期撞周末，自动提前至${suggest}` : '由上期顺延生成'
+      note: is12Class
+        ? '由上期顺延至下月底前完成（月末最后一周提醒，不计入工作量）'
+        : (suggest !== nextDue ? `由上期顺延生成；下期撞周末，自动提前至${suggest}` : '由上期顺延生成')
     });
     const saved = await saveKvState(state);
     return sendJson(res, 200, { ok: true, mode: 'cloud_kv', customers: saved.customers, tasks: saved.tasks, members: saved.members, syncedAt: saved.updatedAt });
@@ -810,8 +822,9 @@ async function handleFeishuPost(action, data, res) {
     });
 
     const months = cyc.includes('1月') ? 1 : (cyc.includes('3月') ? 3 : (cyc.includes('6月') ? 6 : 12));
-    const nextDue = addMonthsStr(t.dueDate, months);
-    const suggest = suggestWorkdayStr(nextDue);
+    const is12Class = t.type === '十二级分类';
+    const nextDue = is12Class ? nextMonthEndStr(t.dueDate) : addMonthsStr(t.dueDate, months);
+    const suggest = is12Class ? nextDue : suggestWorkdayStr(nextDue);
     const nextTask = {
       customerId: t.customerId,
       category: t.category,
@@ -819,14 +832,16 @@ async function handleFeishuPost(action, data, res) {
       type: t.type,
       company: t.company,
       project: String(t.project || '').replace('（下期）', '') + '（下期）',
-      startDate: addDaysStr(nextDue, -30),
+      startDate: addDaysStr(nextDue, is12Class ? -7 : -30),
       dueDate: nextDue,
       expectedDate: suggest,
       stage: '资料收集',
       amount: t.amount,
       cycle: cyc,
       checks: seedChecks(t.type, 0),
-      note: suggest !== nextDue ? `由上期顺延生成；下期撞周末，自动提前至${suggest}` : '由上期顺延生成'
+      note: is12Class
+        ? '由上期顺延至下月底前完成（月末最后一周提醒，不计入工作量）'
+        : (suggest !== nextDue ? `由上期顺延生成；下期撞周末，自动提前至${suggest}` : '由上期顺延生成')
     };
     await feishuFetch(`${base}/${encodeURIComponent(TASK_TABLE_ID)}/records`, {
       method: 'POST',
