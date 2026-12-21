@@ -2459,6 +2459,7 @@
       let rating = 0, repay = 0, credit = 0, collateral = 0, newProjCount = 0;
       cTasks.forEach(t => {
         const cls = classifyTaskWorkload(t);
+        if (wlDedupMode === 'task' && t.stage === '已办结' && cls !== 'newProject') return;
         if (cls === 'rating') rating += 1;
         else if (cls === 'repay') repay += 1;
         else if (cls === 'credit') credit += 1;
