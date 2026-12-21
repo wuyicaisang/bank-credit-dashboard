@@ -2495,7 +2495,7 @@
       const m = name || '未分配';
       if (!byMgr.has(m)) {
         byMgr.set(m, {
-          name: m, activeCust: 0, inactiveCust: 0,
+          name: m, activeCust: 0, inactiveCust: 0, pipelineCust: 0,
           rating: 0, repay: 0, credit: 0, collateral: 0,
           newProjCount: 0, newProjScore: 0, total: 0
         });
@@ -2543,11 +2543,13 @@
         credit = credit > 0 ? 1 : 0;
         collateral = collateral > 0 ? 1 : 0;
       }
-      const activeScore = inactive ? 0 : 1;
+      const isPipelineNew = (String(c.status || '').trim() === '储备新客' || c.category === '新客户进展') && newProjCount > 0;
+      const activeScore = (inactive || isPipelineNew) ? 0 : 1;
       const newProjScore = newProjCount * 2;
       const subtotal = activeScore + rating + repay + credit + collateral + newProjScore;
 
       if (inactive) mgr.inactiveCust += 1;
+      else if (isPipelineNew) mgr.pipelineCust += 1;
       else mgr.activeCust += 1;
       mgr.rating += rating;
       mgr.repay += repay;
@@ -2605,6 +2607,7 @@
     const totals = managerList.reduce((acc, m) => {
       acc.activeCust += m.activeCust;
       acc.inactiveCust += m.inactiveCust;
+      acc.pipelineCust += m.pipelineCust;
       acc.rating += m.rating;
       acc.repay += m.repay;
       acc.credit += m.credit;
@@ -2613,7 +2616,7 @@
       acc.newProjScore += m.newProjScore;
       acc.total += m.total;
       return acc;
-    }, { activeCust: 0, inactiveCust: 0, rating: 0, repay: 0, credit: 0, collateral: 0, newProjCount: 0, newProjScore: 0, total: 0 });
+    }, { activeCust: 0, inactiveCust: 0, pipelineCust: 0, rating: 0, repay: 0, credit: 0, collateral: 0, newProjCount: 0, newProjScore: 0, total: 0 });
 
     return { managerList, customerRows, totals };
   }
@@ -2736,7 +2739,7 @@
       <div class="wl-kpi-card">
         <div class="wl-kpi-label">有效管户（×1）</div>
         <div class="wl-kpi-val num" style="color:#38bdf8;">${totals.activeCust} <span style="font-size:13px;font-weight:600;">户</span></div>
-        <div class="wl-kpi-sub">无业务/结清不计：${totals.inactiveCust} 户（总管户 ${totals.activeCust + totals.inactiveCust} 户）</div>
+        <div class="wl-kpi-sub">无业务/结清不计：${totals.inactiveCust} 户${totals.pipelineCust > 0 ? ` · 在办新客项目：${totals.pipelineCust} 户` : ''}（总管户 ${totals.activeCust + totals.inactiveCust + totals.pipelineCust} 户）</div>
       </div>
       <div class="wl-kpi-card">
         <div class="wl-kpi-label">四项常规业务合计（×1）</div>
