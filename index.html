@@ -637,7 +637,7 @@
     .search-input { width: 100%; flex: 1; min-width: 140px; }
     .mobile-nav {
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
+      grid-template-columns: repeat(6, 1fr);
       position: fixed;
       left: 0; right: 0; bottom: 0;
       z-index: 60;
@@ -676,6 +676,48 @@
     box-shadow: var(--shadow); opacity: 0; transform: translateY(12px); pointer-events: none; transition: all 0.22s ease;
   }
   .toast.show { opacity: 1; transform: translateY(0); }
+
+  /* Workload Module */
+  .wl-rules-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .wl-rule-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+    background: var(--bg-soft, rgba(148,163,184,0.12)); color: var(--text-primary);
+    border: 1px solid var(--border);
+  }
+  .wl-rule-pill .wl-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .wl-rule-pill.is-zero { color: var(--text-muted); border-style: dashed; }
+  .wl-kpi-grid {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px;
+  }
+  @media (max-width: 900px) { .wl-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .wl-kpi-card {
+    background: rgba(15, 23, 42, 0.35); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 14px;
+  }
+  [data-theme="light"] .wl-kpi-card { background: #f8fafc; }
+  .wl-kpi-label { font-size: 11.5px; color: var(--text-secondary); margin-bottom: 4px; }
+  .wl-kpi-val { font-size: 24px; font-weight: 800; line-height: 1.15; color: var(--text-primary); }
+  .wl-kpi-sub { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+  .wl-chart-wrap { width: 100%; overflow-x: auto; padding: 6px 0 4px; }
+  .wl-legend { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 8px; font-size: 11.5px; color: var(--text-secondary); }
+  .wl-legend-item { display: inline-flex; align-items: center; gap: 5px; }
+  .wl-legend-swatch { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+  .wl-bar-group { cursor: pointer; transition: opacity 0.15s ease; }
+  .wl-bar-group:hover { opacity: 0.85; }
+  .wl-bar-group.dimmed { opacity: 0.35; }
+  .wl-table th, .wl-table td { white-space: nowrap; text-align: center; }
+  .wl-table th:nth-child(2), .wl-table td:nth-child(2),
+  .wl-detail-table th:nth-child(2), .wl-detail-table td:nth-child(2) { text-align: left; }
+  .wl-table tr.wl-row-active { background: var(--accent-soft) !important; }
+  .wl-table tr.wl-row-click { cursor: pointer; }
+  .wl-table tfoot td { font-weight: 800; background: rgba(56, 189, 248, 0.08); border-top: 2px solid var(--border-strong); }
+  .wl-chip-zero {
+    display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    background: rgba(148, 163, 184, 0.18); color: var(--text-muted); border: 1px dashed var(--border-strong);
+  }
+  .wl-score-pos { color: var(--accent); font-weight: 700; }
+  .wl-score-new { color: #f97316; font-weight: 700; }
 
   .hidden { display: none !important; }
   .empty-state { text-align: center; padding: 30px 16px; color: var(--text-muted); font-size: 13px; }
@@ -739,6 +781,7 @@
   <section class="toolbar">
     <div class="tabs" role="tablist">
       <button class="tab-btn active" data-view="overview">总览大屏</button>
+      <button class="tab-btn" data-view="workload">工作量统计</button>
       <button class="tab-btn" data-view="customers">客户全景（一户多事）</button>
       <button class="tab-btn" data-view="gantt">进度排期甘特图</button>
       <button class="tab-btn" data-view="people">按人看板（6人总表）</button>
@@ -860,6 +903,57 @@
     </div>
   </section>
 
+  <!-- 视图1.5：工作量统计与柱状图 -->
+  <section id="view-workload" class="hidden">
+    <div class="eng-panel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">团队工作量核算与对比柱状图</div>
+          <div class="panel-sub">自动关联企业飞书台账实时核算；点击柱子或经理行可筛选下方逐户明细</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-xs btn-primary wl-chart-mode-btn" data-wl-chart="stacked">堆叠柱状图</button>
+          <button class="btn btn-xs wl-chart-mode-btn" data-wl-chart="grouped">分组对比图</button>
+          <button class="btn btn-xs" id="btnWlModeToggle">口径：按户去重</button>
+          <button class="btn btn-xs btn-primary" id="btnAddNewProject">+ 新增进行中新项目 (+2)</button>
+        </div>
+      </div>
+      <div class="wl-rules-bar">
+        <span class="wl-rule-pill"><span class="wl-dot" style="background:#38bdf8;"></span>有效管户 ×1</span>
+        <span class="wl-rule-pill is-zero"><span class="wl-dot" style="background:#94a3b8;"></span>无业务/已结清管户 ×0</span>
+        <span class="wl-rule-pill"><span class="wl-dot" style="background:#818cf8;"></span>评级 ×1</span>
+        <span class="wl-rule-pill"><span class="wl-dot" style="background:#10b981;"></span>还本收息 ×1</span>
+        <span class="wl-rule-pill"><span class="wl-dot" style="background:#f59e0b;"></span>授信 ×1</span>
+        <span class="wl-rule-pill"><span class="wl-dot" style="background:#ec4899;"></span>押品评估 ×1</span>
+        <span class="wl-rule-pill"><span class="wl-dot" style="background:#f97316;"></span>当前进行中新项目 ×2</span>
+      </div>
+      <div class="wl-kpi-grid" id="wlKpiGrid"></div>
+      <div class="wl-chart-wrap" id="wlBarChart"></div>
+      <div class="wl-legend" id="wlChartLegend"></div>
+    </div>
+
+    <div class="eng-panel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">各客户经理工作量汇总表</div>
+          <div class="panel-sub" id="wlSummarySub">按总工作量降序排列</div>
+        </div>
+      </div>
+      <div class="table-wrap" id="wlManagerTableWrap"></div>
+    </div>
+
+    <div class="eng-panel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">逐户工作量核对明细</div>
+          <div class="panel-sub" id="wlDetailSub">展示全部管户及折算得分（无业务/结清户计 0 分）</div>
+        </div>
+        <button class="btn btn-xs hidden" id="btnWlClearMgr">清除经理筛选</button>
+      </div>
+      <div class="table-wrap" id="wlCustomerDetailWrap"></div>
+    </div>
+  </section>
+
   <!-- 视图2：客户全景（一户多事） -->
   <section id="view-customers" class="hidden">
     <div class="cust-kpi-grid" id="custKpiGrid"></div>
@@ -932,6 +1026,7 @@
 <!-- 手机端底部导航栏 -->
 <nav class="mobile-nav" aria-label="移动端视图导航">
   <button class="m-nav-btn active" data-view="overview"><span class="ico">📊</span><span>总览</span></button>
+  <button class="m-nav-btn" data-view="workload"><span class="ico">⚖️</span><span>工作量</span></button>
   <button class="m-nav-btn" data-view="customers"><span class="ico">🏢</span><span>客户</span></button>
   <button class="m-nav-btn" data-view="gantt"><span class="ico">📅</span><span>甘特</span></button>
   <button class="m-nav-btn" data-view="people"><span class="ico">👥</span><span>按人</span></button>
@@ -975,6 +1070,7 @@
             <option value="存量授信">存量授信</option>
             <option value="票据活跃">票据活跃</option>
             <option value="储备新客">储备新客</option>
+            <option value="无业务">无业务（暂不计工作量）</option>
             <option value="已退出">已退出</option>
           </select>
         </div>
@@ -1555,6 +1651,9 @@
   let ganttDays = 30;
   let overviewGanttDays = 21;
   let rightChartDim = 'category';
+  let wlChartMode = 'stacked';
+  let wlDedupMode = 'customer';
+  let wlSelectedManager = 'all';
   let privacyMask = false;
   let custOnlyRisk = false;
   let confirmCallback = null;
@@ -2286,6 +2385,422 @@
     }).join('');
   }
 
+  const WL_SERIES = [
+    { key: 'activeCust', label: '有效管户', color: '#38bdf8', weight: 1 },
+    { key: 'rating',     label: '评级',     color: '#818cf8', weight: 1 },
+    { key: 'repay',      label: '还本收息', color: '#10b981', weight: 1 },
+    { key: 'credit',     label: '授信',     color: '#f59e0b', weight: 1 },
+    { key: 'collateral', label: '押品评估', color: '#ec4899', weight: 1 },
+    { key: 'newProjScore', label: '进行中新项目(×2)', color: '#f97316', weight: 2 }
+  ];
+
+  function isCustomerInactive(c, custTasks) {
+    const st = String((c && c.status) || '').trim();
+    if (st === '无业务' || st === '已退出') return true;
+    const note = String((c && c.note) || '');
+    if (/无业务|已结清/.test(st + ' ' + note) && (!custTasks || custTasks.length === 0)) return true;
+    return false;
+  }
+
+  function classifyTaskWorkload(t) {
+    if (!t) return null;
+    if (t.stage !== '已办结' && (t.category === '新客户进展' || t.type === '新客申报投放' || t.type === '开户与尽调')) {
+      return 'newProject';
+    }
+    if (t.type === '年度评级') return 'rating';
+    if (t.type === '还款付息' || t.type === '贷款到期还本') return 'repay';
+    if (t.type === '授信续期') return 'credit';
+    if (t.type === '押品重评') return 'collateral';
+    return null;
+  }
+
+  function computeWorkloadData() {
+    const mgrSet = new Set(members);
+    customers.forEach(c => { if (c.leadOwner) mgrSet.add(c.leadOwner); });
+    tasks.forEach(t => { if (t.owner) mgrSet.add(t.owner); });
+
+    const byMgr = new Map();
+    const ensureMgr = (name) => {
+      const m = name || '未分配';
+      if (!byMgr.has(m)) {
+        byMgr.set(m, {
+          name: m, activeCust: 0, inactiveCust: 0,
+          rating: 0, repay: 0, credit: 0, collateral: 0,
+          newProjCount: 0, newProjScore: 0, total: 0
+        });
+      }
+      return byMgr.get(m);
+    };
+    mgrSet.forEach(m => ensureMgr(m));
+
+    const custIds = new Set(customers.map(c => c.id));
+    const tasksByCust = new Map();
+    customers.forEach(c => tasksByCust.set(c.id, []));
+    const custByName = new Map(customers.map(c => [c.name, c]));
+    const standaloneNewTasks = [];
+
+    tasks.forEach(t => {
+      let targetCid = (t.customerId && custIds.has(t.customerId)) ? t.customerId : null;
+      if (!targetCid && t.company && custByName.has(t.company)) {
+        targetCid = custByName.get(t.company).id;
+      }
+      if (targetCid) {
+        tasksByCust.get(targetCid).push(t);
+      } else if (classifyTaskWorkload(t) === 'newProject') {
+        standaloneNewTasks.push(t);
+      }
+    });
+
+    const customerRows = customers.map(c => {
+      const cTasks = tasksByCust.get(c.id) || [];
+      const inactive = isCustomerInactive(c, cTasks);
+      const mgr = ensureMgr(c.leadOwner);
+
+      let rating = 0, repay = 0, credit = 0, collateral = 0, newProjCount = 0;
+      cTasks.forEach(t => {
+        const cls = classifyTaskWorkload(t);
+        if (cls === 'rating') rating += 1;
+        else if (cls === 'repay') repay += 1;
+        else if (cls === 'credit') credit += 1;
+        else if (cls === 'collateral') collateral += 1;
+        else if (cls === 'newProject') newProjCount += 1;
+      });
+      if (wlDedupMode === 'customer') {
+        rating = rating > 0 ? 1 : 0;
+        repay = repay > 0 ? 1 : 0;
+        credit = credit > 0 ? 1 : 0;
+        collateral = collateral > 0 ? 1 : 0;
+      }
+      const activeScore = inactive ? 0 : 1;
+      const newProjScore = newProjCount * 2;
+      const subtotal = activeScore + rating + repay + credit + collateral + newProjScore;
+
+      if (inactive) mgr.inactiveCust += 1;
+      else mgr.activeCust += 1;
+      mgr.rating += rating;
+      mgr.repay += repay;
+      mgr.credit += credit;
+      mgr.collateral += collateral;
+      mgr.newProjCount += newProjCount;
+      mgr.newProjScore += newProjScore;
+      mgr.total += subtotal;
+
+      return {
+        id: c.id,
+        code: c.code || '',
+        name: c.name,
+        owner: c.leadOwner || '未分配',
+        status: c.status || '存量授信',
+        inactive,
+        activeScore,
+        rating,
+        repay,
+        credit,
+        collateral,
+        newProjCount,
+        newProjScore,
+        subtotal,
+        note: c.note || ''
+      };
+    });
+
+    standaloneNewTasks.forEach(t => {
+      const mgr = ensureMgr(t.owner);
+      mgr.newProjCount += 1;
+      mgr.newProjScore += 2;
+      mgr.total += 2;
+      customerRows.push({
+        id: t.id,
+        code: '新项目',
+        name: `${t.company || '新客户'}（${t.project || '进行中新项目'}）`,
+        owner: t.owner || '未分配',
+        status: t.stage || '进行中',
+        inactive: false,
+        activeScore: 0,
+        rating: 0,
+        repay: 0,
+        credit: 0,
+        collateral: 0,
+        newProjCount: 1,
+        newProjScore: 2,
+        subtotal: 2,
+        isStandaloneNew: true,
+        note: t.note || ''
+      });
+    });
+
+    const managerList = Array.from(byMgr.values()).sort((a, b) => (b.total - a.total) || (b.activeCust - a.activeCust));
+    const totals = managerList.reduce((acc, m) => {
+      acc.activeCust += m.activeCust;
+      acc.inactiveCust += m.inactiveCust;
+      acc.rating += m.rating;
+      acc.repay += m.repay;
+      acc.credit += m.credit;
+      acc.collateral += m.collateral;
+      acc.newProjCount += m.newProjCount;
+      acc.newProjScore += m.newProjScore;
+      acc.total += m.total;
+      return acc;
+    }, { activeCust: 0, inactiveCust: 0, rating: 0, repay: 0, credit: 0, collateral: 0, newProjCount: 0, newProjScore: 0, total: 0 });
+
+    return { managerList, customerRows, totals };
+  }
+
+  function renderWorkloadBarChart(managerList) {
+    const box = document.getElementById('wlBarChart');
+    const legend = document.getElementById('wlChartLegend');
+    if (!box) return;
+
+    legend.innerHTML = WL_SERIES.map(s => `
+      <span class="wl-legend-item">
+        <span class="wl-legend-swatch" style="background:${s.color};"></span>
+        <span>${s.label}</span>
+      </span>
+    `).join('');
+
+    if (!managerList.length) {
+      box.innerHTML = '<div class="empty-state">暂无客户经理数据</div>';
+      return;
+    }
+
+    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+    const gridCol = isLight ? '#e2e8f0' : 'rgba(148,163,184,0.18)';
+    const textCol = isLight ? '#334155' : '#cbd5e1';
+    const mutedCol = isLight ? '#64748b' : '#94a3b8';
+
+    const n = managerList.length;
+    const width = Math.max(720, n * 120 + 80);
+    const height = 310;
+    const padL = 48, padR = 24, padT = 32, padB = 56;
+    const plotW = width - padL - padR;
+    const plotH = height - padT - padB;
+
+    let maxVal = 1;
+    if (wlChartMode === 'stacked') {
+      maxVal = Math.max(10, ...managerList.map(m => m.total));
+    } else {
+      maxVal = Math.max(5, ...managerList.flatMap(m => WL_SERIES.map(s => m[s.key] || 0)));
+    }
+    const tickCount = 5;
+    const step = Math.ceil(maxVal / tickCount) || 1;
+    const yMax = step * tickCount;
+    const yPos = v => padT + plotH - (v / yMax) * plotH;
+
+    let svg = `<svg viewBox="0 0 ${width} ${height}" style="width:100%;max-width:${width}px;height:auto;display:block;margin:0 auto;">`;
+    for (let i = 0; i <= tickCount; i++) {
+      const val = i * step;
+      const y = yPos(val);
+      svg += `<line x1="${padL}" y1="${y}" x2="${width - padR}" y2="${y}" stroke="${gridCol}" stroke-dasharray="${i === 0 ? '' : '4 4'}" />`;
+      svg += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="${mutedCol}">${val}</text>`;
+    }
+
+    const slotW = plotW / n;
+    managerList.forEach((m, idx) => {
+      const cx = padL + idx * slotW + slotW / 2;
+      const isDim = wlSelectedManager !== 'all' && wlSelectedManager !== m.name;
+      const tip = `${m.name}｜总工作量 ${m.total}（有效管户${m.activeCust}，无业务${m.inactiveCust}不计，评级${m.rating}，还本收息${m.repay}，授信${m.credit}，押品${m.collateral}，新项目${m.newProjCount}个=${m.newProjScore}分）`;
+      svg += `<g class="wl-bar-group${isDim ? ' dimmed' : ''}" data-wl-mgr="${escapeHtml(m.name)}">`;
+      svg += `<title>${escapeHtml(tip)}</title>`;
+
+      if (wlChartMode === 'stacked') {
+        const barW = Math.min(54, slotW * 0.52);
+        const x = cx - barW / 2;
+        let acc = 0;
+        WL_SERIES.forEach(s => {
+          const val = m[s.key] || 0;
+          if (val <= 0) return;
+          const yBottom = yPos(acc);
+          const yTop = yPos(acc + val);
+          const h = Math.max(2, yBottom - yTop);
+          svg += `<rect x="${x}" y="${yTop}" width="${barW}" height="${h}" fill="${s.color}" rx="1.5" />`;
+          if (h >= 15) {
+            svg += `<text x="${cx}" y="${yTop + h / 2 + 4}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f172a">${val}</text>`;
+          }
+          acc += val;
+        });
+        svg += `<text x="${cx}" y="${yPos(m.total) - 8}" text-anchor="middle" font-size="13" font-weight="800" fill="${textCol}">${m.total}</text>`;
+      } else {
+        const cnt = WL_SERIES.length;
+        const innerGap = 2;
+        const groupW = Math.min(88, slotW * 0.78);
+        const barW = Math.max(6, (groupW - innerGap * (cnt - 1)) / cnt);
+        const startX = cx - (barW * cnt + innerGap * (cnt - 1)) / 2;
+        WL_SERIES.forEach((s, si) => {
+          const val = m[s.key] || 0;
+          const bx = startX + si * (barW + innerGap);
+          const by = yPos(val);
+          const h = Math.max(0, yPos(0) - by);
+          if (val > 0) {
+            svg += `<rect x="${bx}" y="${by}" width="${barW}" height="${h}" fill="${s.color}" rx="2" />`;
+            svg += `<text x="${bx + barW / 2}" y="${by - 3}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${textCol}">${val}</text>`;
+          }
+        });
+        svg += `<text x="${cx}" y="${padT - 10}" text-anchor="middle" font-size="11" font-weight="700" fill="${mutedCol}">合计 ${m.total}</text>`;
+      }
+
+      svg += `<text x="${cx}" y="${height - padB + 20}" text-anchor="middle" font-size="12.5" font-weight="700" fill="${textCol}">${escapeHtml(m.name)}</text>`;
+      if (m.inactiveCust > 0) {
+        svg += `<text x="${cx}" y="${height - padB + 36}" text-anchor="middle" font-size="10" fill="${mutedCol}">另${m.inactiveCust}户无业务</text>`;
+      }
+      svg += `</g>`;
+    });
+
+    svg += `</svg>`;
+    box.innerHTML = svg;
+  }
+
+  function renderWorkloadModule() {
+    const kpiBox = document.getElementById('wlKpiGrid');
+    if (!kpiBox) return;
+    const { managerList, customerRows, totals } = computeWorkloadData();
+    const routineTotal = totals.rating + totals.repay + totals.credit + totals.collateral;
+
+    kpiBox.innerHTML = `
+      <div class="wl-kpi-card">
+        <div class="wl-kpi-label">团队总工作量</div>
+        <div class="wl-kpi-val num" style="color:var(--accent);">${totals.total}</div>
+        <div class="wl-kpi-sub">口径：${wlDedupMode === 'customer' ? '按户去重核算' : '按任务条数核算'}</div>
+      </div>
+      <div class="wl-kpi-card">
+        <div class="wl-kpi-label">有效管户（×1）</div>
+        <div class="wl-kpi-val num" style="color:#38bdf8;">${totals.activeCust} <span style="font-size:13px;font-weight:600;">户</span></div>
+        <div class="wl-kpi-sub">无业务/结清不计：${totals.inactiveCust} 户（总管户 ${totals.activeCust + totals.inactiveCust} 户）</div>
+      </div>
+      <div class="wl-kpi-card">
+        <div class="wl-kpi-label">四项常规业务合计（×1）</div>
+        <div class="wl-kpi-val num" style="color:#10b981;">${routineTotal}</div>
+        <div class="wl-kpi-sub">评级 ${totals.rating} · 还本收息 ${totals.repay} · 授信 ${totals.credit} · 押品 ${totals.collateral}</div>
+      </div>
+      <div class="wl-kpi-card">
+        <div class="wl-kpi-label">当前进行中新项目（×2）</div>
+        <div class="wl-kpi-val num" style="color:#f97316;">${totals.newProjScore} <span style="font-size:13px;font-weight:600;">分</span></div>
+        <div class="wl-kpi-sub">在办新项目 ${totals.newProjCount} 个（每个折算 2 个工作量）</div>
+      </div>
+    `;
+
+    renderWorkloadBarChart(managerList);
+
+    const mgrSub = document.getElementById('wlSummarySub');
+    if (mgrSub) {
+      mgrSub.textContent = `共 ${managerList.length} 位客户经理 · 团队总工作量 ${totals.total}（点击任意行筛选下方逐户明细）`;
+    }
+
+    const mgrWrap = document.getElementById('wlManagerTableWrap');
+    mgrWrap.innerHTML = `
+      <table class="data-table wl-table">
+        <thead>
+          <tr>
+            <th>排名</th>
+            <th>客户经理</th>
+            <th>总工作量</th>
+            <th>占比</th>
+            <th>有效管户 (×1)</th>
+            <th>无业务管户 (0)</th>
+            <th>评级 (×1)</th>
+            <th>还本收息 (×1)</th>
+            <th>授信 (×1)</th>
+            <th>押品评估 (×1)</th>
+            <th>进行中新项目 (×2)</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${managerList.map((m, i) => {
+            const share = totals.total > 0 ? ((m.total / totals.total) * 100).toFixed(1) + '%' : '0.0%';
+            const actCls = wlSelectedManager === m.name ? ' wl-row-active' : '';
+            return `
+              <tr class="wl-row-click${actCls}" data-wl-mgr="${escapeHtml(m.name)}">
+                <td class="num">${i + 1}</td>
+                <td><b>${escapeHtml(m.name)}</b></td>
+                <td class="num"><span class="wl-score-pos" style="font-size:14px;">${m.total}</span></td>
+                <td class="num">${share}</td>
+                <td class="num">${m.activeCust}</td>
+                <td class="num">${m.inactiveCust > 0 ? `<span class="wl-chip-zero">${m.inactiveCust} 户不计</span>` : '0'}</td>
+                <td class="num">${m.rating}</td>
+                <td class="num">${m.repay}</td>
+                <td class="num">${m.credit}</td>
+                <td class="num">${m.collateral}</td>
+                <td class="num">${m.newProjCount > 0 ? `<span class="wl-score-new">${m.newProjScore}（${m.newProjCount}个）</span>` : '0'}</td>
+                <td>
+                  <button class="btn btn-xs" data-wl-mgr="${escapeHtml(m.name)}">看明细</button>
+                  <button class="btn btn-xs btn-primary" data-wl-add-new="${escapeHtml(m.name)}">+新项目</button>
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td>-</td>
+            <td>合计</td>
+            <td class="num">${totals.total}</td>
+            <td class="num">100.0%</td>
+            <td class="num">${totals.activeCust}</td>
+            <td class="num">${totals.inactiveCust}</td>
+            <td class="num">${totals.rating}</td>
+            <td class="num">${totals.repay}</td>
+            <td class="num">${totals.credit}</td>
+            <td class="num">${totals.collateral}</td>
+            <td class="num">${totals.newProjScore}（${totals.newProjCount}个）</td>
+            <td>-</td>
+          </tr>
+        </tfoot>
+      </table>
+    `;
+
+    const clearBtn = document.getElementById('btnWlClearMgr');
+    if (clearBtn) clearBtn.classList.toggle('hidden', wlSelectedManager === 'all');
+
+    const shownRows = wlSelectedManager === 'all'
+      ? customerRows
+      : customerRows.filter(r => r.owner === wlSelectedManager);
+    const detailSub = document.getElementById('wlDetailSub');
+    if (detailSub) {
+      const subTot = shownRows.reduce((s, r) => s + r.subtotal, 0);
+      detailSub.textContent = wlSelectedManager === 'all'
+        ? `全部经理共 ${shownRows.length} 条记录，合计 ${subTot} 工作量`
+        : `当前筛选：${wlSelectedManager}（${shownRows.length} 条记录，合计 ${subTot} 工作量）`;
+    }
+
+    const detailWrap = document.getElementById('wlCustomerDetailWrap');
+    detailWrap.innerHTML = `
+      <table class="data-table wl-table wl-detail-table">
+        <thead>
+          <tr>
+            <th>编号</th>
+            <th>客户 / 进行中新项目</th>
+            <th>管户经理</th>
+            <th>状态</th>
+            <th>管户 (×1)</th>
+            <th>评级 (×1)</th>
+            <th>还本收息 (×1)</th>
+            <th>授信 (×1)</th>
+            <th>押品评估 (×1)</th>
+            <th>新项目 (×2)</th>
+            <th>小计</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${shownRows.map(r => `
+            <tr style="${r.inactive ? 'opacity:0.68;' : ''}">
+              <td class="num">${escapeHtml(r.code || '-')}</td>
+              <td><b>${escapeHtml(maskCompany(r.name))}</b></td>
+              <td>${escapeHtml(r.owner)}</td>
+              <td>${r.inactive ? `<span class="wl-chip-zero">无业务/不计</span>` : escapeHtml(r.status)}</td>
+              <td class="num">${r.activeScore}</td>
+              <td class="num">${r.rating}</td>
+              <td class="num">${r.repay}</td>
+              <td class="num">${r.credit}</td>
+              <td class="num">${r.collateral}</td>
+              <td class="num">${r.newProjScore > 0 ? `<span class="wl-score-new">${r.newProjScore}</span>` : '0'}</td>
+              <td class="num">${r.inactive ? '<span class="wl-chip-zero">0</span>' : `<span class="wl-score-pos">${r.subtotal}</span>`}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
   function renderAll() {
     populateSelects();
     renderAlertStrip();
@@ -2302,12 +2817,13 @@
     renderTypeChart();
     renderCustomerPanorama();
     renderPeopleBoard(filtered);
+    renderWorkloadModule();
   }
 
   function switchView(viewName) {
     currentView = viewName;
     document.querySelectorAll('.tab-btn, .m-nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === viewName));
-    ['overview','customers','gantt','people','table'].forEach(v => document.getElementById('view-' + v).classList.toggle('hidden', v !== viewName));
+    ['overview','workload','customers','gantt','people','table'].forEach(v => document.getElementById('view-' + v).classList.toggle('hidden', v !== viewName));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -2784,6 +3300,46 @@
         renderTypeChart();
       });
     });
+
+    document.querySelectorAll('.wl-chart-mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        wlChartMode = btn.dataset.wlChart;
+        document.querySelectorAll('.wl-chart-mode-btn').forEach(b => b.classList.remove('btn-primary'));
+        btn.classList.add('btn-primary');
+        renderWorkloadModule();
+      });
+    });
+
+    const wlModeBtn = document.getElementById('btnWlModeToggle');
+    if (wlModeBtn) {
+      wlModeBtn.addEventListener('click', () => {
+        wlDedupMode = wlDedupMode === 'customer' ? 'task' : 'customer';
+        wlModeBtn.textContent = wlDedupMode === 'customer' ? '口径：按户去重' : '口径：按任务条数';
+        renderWorkloadModule();
+      });
+    }
+
+    const openNewProjectModal = (presetOwner) => {
+      openTaskModal(null, presetOwner || (wlSelectedManager !== 'all' ? wlSelectedManager : null), null);
+      document.getElementById('fCategory').value = '新客户进展';
+      document.getElementById('fType').value = '新客申报投放';
+      document.getElementById('fStage').value = '资料收集';
+      modalChecks = buildChecks('新客申报投放', 0);
+      document.getElementById('fProgress').value = 0;
+      document.getElementById('fProgressVal').textContent = '0%';
+      renderModalChecklist();
+    };
+
+    const wlAddBtn = document.getElementById('btnAddNewProject');
+    if (wlAddBtn) wlAddBtn.addEventListener('click', () => openNewProjectModal(null));
+
+    const wlClearBtn = document.getElementById('btnWlClearMgr');
+    if (wlClearBtn) {
+      wlClearBtn.addEventListener('click', () => {
+        wlSelectedManager = 'all';
+        renderWorkloadModule();
+      });
+    }
     document.querySelectorAll('.mini-gantt-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         overviewGanttDays = Number(btn.dataset.mdays);
@@ -3051,6 +3607,15 @@
       }
       const editEl = e.target.closest('[data-edit]');
       if (editEl) { openTaskModal(editEl.dataset.edit); return; }
+      const wlAddNewEl = e.target.closest('[data-wl-add-new]');
+      if (wlAddNewEl) { e.stopPropagation(); openNewProjectModal(wlAddNewEl.dataset.wlAddNew); return; }
+      const wlMgrEl = e.target.closest('[data-wl-mgr]');
+      if (wlMgrEl) {
+        const picked = wlMgrEl.dataset.wlMgr;
+        wlSelectedManager = wlSelectedManager === picked ? 'all' : picked;
+        renderWorkloadModule();
+        return;
+      }
       const addForEl = e.target.closest('[data-add-for]');
       if (addForEl) { openTaskModal(null, addForEl.dataset.addFor); return; }
       const addCustTaskEl = e.target.closest('[data-add-task-cust]');
