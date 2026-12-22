@@ -637,22 +637,23 @@
     .search-input { width: 100%; flex: 1; min-width: 140px; }
     .mobile-nav {
       display: grid;
-      grid-template-columns: repeat(6, 1fr);
+      grid-template-columns: repeat(7, minmax(0, 1fr));
       position: fixed;
       left: 0; right: 0; bottom: 0;
       z-index: 60;
       background: rgba(6, 17, 36, 0.96);
       border-top: 1px solid var(--border-strong);
       backdrop-filter: blur(12px);
-      padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+      padding: 6px 2px calc(6px + env(safe-area-inset-bottom));
     }
     [data-theme="light"] .mobile-nav { background: rgba(255, 255, 255, 0.96); }
     .m-nav-btn {
       border: none; background: transparent; color: var(--text-secondary);
       display: flex; flex-direction: column; align-items: center; gap: 2px;
-      font-size: 10.5px; font-weight: 600; padding: 4px 2px; cursor: pointer; border-radius: 6px;
+      font-size: 9.5px; font-weight: 600; padding: 4px 1px; cursor: pointer; border-radius: 6px;
+      min-width: 0; white-space: nowrap;
     }
-    .m-nav-btn .ico { font-size: 16px; line-height: 1.1; }
+    .m-nav-btn .ico { font-size: 15px; line-height: 1.1; }
     .m-nav-btn.active { color: var(--accent); background: var(--accent-soft); }
     .toast { bottom: calc(82px + env(safe-area-inset-bottom)); right: 12px; left: 12px; text-align: center; }
   }
@@ -722,6 +723,106 @@
   .period-tabs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-right: 4px; }
   .period-btn { white-space: nowrap; }
 
+  /* Calendar View */
+  .cal-month-strip {
+    display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 10px; margin-bottom: 6px;
+  }
+  .cal-month-pill {
+    flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+    background: rgba(148,163,184,0.1); color: var(--text-secondary);
+    border: 1px solid var(--border); cursor: pointer; transition: all 0.15s ease;
+  }
+  .cal-month-pill:hover { border-color: var(--accent); color: var(--text-primary); }
+  .cal-month-pill.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+  .cal-month-pill .cal-pill-cnt {
+    font-size: 10px; padding: 1px 5px; border-radius: 999px;
+    background: rgba(56,189,248,0.16); color: var(--accent); font-weight: 700;
+  }
+  .cal-month-pill.active .cal-pill-cnt { background: var(--accent); color: #061124; }
+  .cal-legend {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+    font-size: 11.5px; color: var(--text-secondary); margin-bottom: 10px;
+  }
+  .cal-legend-item { display: inline-flex; align-items: center; gap: 5px; }
+  .cal-legend-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .cal-layout {
+    display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px; align-items: start;
+  }
+  @media (max-width: 1100px) { .cal-layout { grid-template-columns: minmax(0, 1fr); } }
+  .cal-weekdays, .cal-grid {
+    display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px;
+  }
+  .cal-weekdays { margin-bottom: 5px; }
+  .cal-wd {
+    text-align: center; font-size: 11.5px; font-weight: 700; color: var(--text-secondary);
+    padding: 5px 0; border-radius: 6px; background: rgba(148,163,184,0.08);
+  }
+  .cal-wd.is-wk { color: var(--gold); }
+  .cal-cell {
+    min-height: 98px; padding: 5px; border-radius: 8px; border: 1px solid var(--border);
+    background: rgba(15, 23, 42, 0.34); cursor: pointer; display: flex; flex-direction: column; gap: 3px;
+    transition: border-color 0.15s ease, background 0.15s ease; min-width: 0; overflow: hidden;
+  }
+  [data-theme="light"] .cal-cell { background: #ffffff; }
+  .cal-cell:hover { border-color: var(--accent); }
+  .cal-cell.is-weekend { background: rgba(245, 158, 11, 0.05); }
+  [data-theme="light"] .cal-cell.is-weekend { background: #fffbeb; }
+  .cal-cell.is-other { opacity: 0.42; }
+  .cal-cell.is-today { border-color: var(--accent); box-shadow: inset 0 0 0 1px rgba(56,189,248,0.4); }
+  .cal-cell.is-selected {
+    border-color: var(--accent); background: rgba(56, 189, 248, 0.11);
+    box-shadow: 0 0 0 1.5px var(--accent);
+  }
+  [data-theme="light"] .cal-cell.is-selected { background: #e0f2fe; }
+  .cal-day-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 3px; min-width: 0;
+  }
+  .cal-day-num { font-size: 12px; font-weight: 700; color: var(--text-primary); }
+  .cal-today-tag {
+    font-size: 9.5px; font-weight: 700; padding: 0 4px; border-radius: 4px;
+    background: var(--accent); color: #061124; margin-left: 2px;
+  }
+  .cal-hol-tag { font-size: 9.5px; color: var(--gold); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cal-cnt-badge {
+    font-size: 10px; font-weight: 700; padding: 0 5px; border-radius: 999px;
+    background: rgba(56,189,248,0.16); color: var(--accent); flex-shrink: 0;
+  }
+  .cal-cnt-badge.has-urgent { background: rgba(255,77,109,0.2); color: var(--danger); }
+  .cal-events { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .cal-chip {
+    display: flex; align-items: center; gap: 4px; padding: 2px 4px; border-radius: 4px;
+    font-size: 10.5px; line-height: 1.25; color: var(--text-primary);
+    background: rgba(148,163,184,0.14); border-left: 3px solid var(--accent);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+  }
+  [data-theme="light"] .cal-chip { background: #f1f5f9; }
+  .cal-chip:hover { filter: brightness(1.12); }
+  .cal-chip.is-done { opacity: 0.55; text-decoration: line-through; }
+  .cal-chip.is-urgent { background: rgba(255,77,109,0.16); }
+  .cal-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cal-more { font-size: 10px; color: var(--accent); font-weight: 700; padding: 1px 3px; }
+  .cal-detail-panel {
+    position: sticky; top: 12px; background: rgba(15, 23, 42, 0.36);
+    border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+    max-height: calc(100vh - 96px); display: flex; flex-direction: column;
+  }
+  [data-theme="light"] .cal-detail-panel { background: #f8fafc; }
+  .cal-detail-list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; margin-top: 10px; padding-right: 2px; }
+  .cal-detail-card {
+    border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px;
+    background: rgba(6, 17, 36, 0.45);
+  }
+  [data-theme="light"] .cal-detail-card { background: #ffffff; }
+  .cal-detail-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; margin-bottom: 4px; cursor: pointer; }
+  .cal-detail-title { font-weight: 700; font-size: 12.5px; color: var(--text-primary); }
+  @media (max-width: 640px) {
+    .cal-cell { min-height: 60px; padding: 3px; }
+    .cal-events { display: none; }
+    .cal-day-num { font-size: 11px; }
+    .cal-detail-panel { position: static; max-height: none; }
+  }
+
   .hidden { display: none !important; }
   .empty-state { text-align: center; padding: 30px 16px; color: var(--text-muted); font-size: 13px; }
 </style>
@@ -785,6 +886,7 @@
     <div class="tabs" role="tablist">
       <button class="tab-btn active" data-view="overview">总览大屏</button>
       <button class="tab-btn" data-view="workload">工作量统计</button>
+      <button class="tab-btn" data-view="calendar">到期日历</button>
       <button class="tab-btn" data-view="customers">客户全景（一户多事）</button>
       <button class="tab-btn" data-view="gantt">进度排期甘特图</button>
       <button class="tab-btn" data-view="people">按人看板（6人总表）</button>
@@ -963,6 +1065,54 @@
     </div>
   </section>
 
+  <!-- 视图1.8：项目节点到期日历 -->
+  <section id="view-calendar" class="hidden">
+    <div class="eng-panel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title" id="calMonthTitle">项目节点到期日历</div>
+          <div class="panel-sub" id="calMonthSub">点击任意日期查看当日全部到期任务并直接推进进度</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <button class="btn btn-xs" id="btnCalPrev">◀ 上月</button>
+          <button class="btn btn-xs btn-primary" id="btnCalToday">回到本月</button>
+          <button class="btn btn-xs" id="btnCalNext">下月 ▶</button>
+          <button class="btn btn-xs" id="btnCalActiveOnly">显示：含已办结</button>
+          <button class="btn btn-xs" id="btnCalDateMode">日期：按原到期日</button>
+        </div>
+      </div>
+
+      <div class="cal-month-strip" id="calMonthStrip"></div>
+      <div class="cal-legend" id="calLegend"></div>
+
+      <div class="cal-layout">
+        <div>
+          <div class="cal-weekdays">
+            <div class="cal-wd">周一</div>
+            <div class="cal-wd">周二</div>
+            <div class="cal-wd">周三</div>
+            <div class="cal-wd">周四</div>
+            <div class="cal-wd">周五</div>
+            <div class="cal-wd is-wk">周六</div>
+            <div class="cal-wd is-wk">周日</div>
+          </div>
+          <div class="cal-grid" id="calGrid"></div>
+        </div>
+
+        <aside class="cal-detail-panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div>
+              <div class="panel-title" id="calDetailTitle" style="font-size:14px;">当日任务明细</div>
+              <div class="panel-sub" id="calDetailSub">请选择日历中的日期</div>
+            </div>
+            <button class="btn btn-xs btn-primary" id="btnCalAddOnDate">+ 此日新增</button>
+          </div>
+          <div class="cal-detail-list" id="calDetailList"></div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
   <!-- 视图2：客户全景（一户多事） -->
   <section id="view-customers" class="hidden">
     <div class="cust-kpi-grid" id="custKpiGrid"></div>
@@ -1036,6 +1186,7 @@
 <nav class="mobile-nav" aria-label="移动端视图导航">
   <button class="m-nav-btn active" data-view="overview"><span class="ico">📊</span><span>总览</span></button>
   <button class="m-nav-btn" data-view="workload"><span class="ico">⚖️</span><span>工作量</span></button>
+  <button class="m-nav-btn" data-view="calendar"><span class="ico">🗓️</span><span>日历</span></button>
   <button class="m-nav-btn" data-view="customers"><span class="ico">🏢</span><span>客户</span></button>
   <button class="m-nav-btn" data-view="gantt"><span class="ico">📅</span><span>甘特</span></button>
   <button class="m-nav-btn" data-view="people"><span class="ico">👥</span><span>按人</span></button>
@@ -1667,6 +1818,11 @@
   let wlChartMode = 'stacked';
   let wlDedupMode = 'customer';
   let wlSelectedManager = 'all';
+  let calYear = parseDate(TODAY_STR).getFullYear();
+  let calMonth = parseDate(TODAY_STR).getMonth();
+  let calSelectedDate = '';
+  let calActiveOnly = false;
+  let calDateMode = 'due';
   let privacyMask = false;
   let custOnlyRisk = false;
   let confirmCallback = null;
@@ -2876,6 +3032,202 @@
     `;
   }
 
+  function getCalendarFilteredTasks() {
+    const cat = document.getElementById('filterCategory').value;
+    const owner = document.getElementById('filterOwner').value;
+    const type = document.getElementById('filterType').value;
+    const risk = document.getElementById('filterRisk').value;
+    const kw = document.getElementById('filterSearch').value.trim().toLowerCase();
+
+    return tasks.filter(t => {
+      const info = analyzeTask(t);
+      if (calActiveOnly && info.isDone) return false;
+      const cust = getCustomerById(t.customerId, t.company);
+      if (cat !== 'all' && t.category !== cat) return false;
+      if (owner !== 'all' && t.owner !== owner && (!cust || cust.leadOwner !== owner)) return false;
+      if (type !== 'all' && t.type !== type) return false;
+      if (risk === 'urgent' && !info.isUrgent) return false;
+      if (risk === 'weekend' && !info.isWeekendAlert) return false;
+      if (risk === 'delay' && !info.isDelayRisk) return false;
+      if (risk === 'active' && info.isDone) return false;
+      if (risk === 'done' && !info.isDone) return false;
+      if (kw) {
+        const hay = `${t.id} ${t.category} ${t.owner} ${cust ? cust.leadOwner : ''} ${t.type} ${t.company} ${t.project} ${t.stage} ${t.note}`.toLowerCase();
+        if (!hay.includes(kw)) return false;
+      }
+      return true;
+    });
+  }
+
+  function getTaskCalDate(t) {
+    if (!t || !t.dueDate) return '';
+    return calDateMode === 'effective' ? analyzeTask(t).effectiveDue : t.dueDate;
+  }
+
+  function renderCalendarView() {
+    const gridEl = document.getElementById('calGrid');
+    if (!gridEl) return;
+
+    const filtered = getCalendarFilteredTasks();
+    const byDate = new Map();
+    const byMonth = new Map();
+
+    filtered.forEach(t => {
+      const dStr = getTaskCalDate(t);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dStr)) return;
+      if (!byDate.has(dStr)) byDate.set(dStr, []);
+      byDate.get(dStr).push(t);
+      const ym = dStr.slice(0, 7);
+      byMonth.set(ym, (byMonth.get(ym) || 0) + 1);
+    });
+
+    // 12-month quick jump strip starting from current month
+    const baseDt = parseDate(TODAY_STR);
+    const curYm = `${calYear}-${String(calMonth + 1).padStart(2, '0')}`;
+    const stripMonths = [];
+    for (let i = 0; i < 12; i++) {
+      const dt = new Date(baseDt.getFullYear(), baseDt.getMonth() + i, 1);
+      const y = dt.getFullYear();
+      const m = dt.getMonth();
+      const ym = `${y}-${String(m + 1).padStart(2, '0')}`;
+      stripMonths.push({ y, m, ym, label: `${y === baseDt.getFullYear() ? '' : String(y).slice(2) + '年'}${m + 1}月`, cnt: byMonth.get(ym) || 0 });
+    }
+    document.getElementById('calMonthStrip').innerHTML = stripMonths.map(sm => `
+      <button type="button" class="cal-month-pill${sm.ym === curYm ? ' active' : ''}" data-cal-month="${sm.ym}">
+        <span>${sm.label}</span>
+        ${sm.cnt > 0 ? `<span class="cal-pill-cnt num">${sm.cnt}</span>` : ''}
+      </button>
+    `).join('');
+
+    // Legend
+    const legTypes = [
+      { label: '年度评级', color: '#38bdf8' },
+      { label: '授信续期', color: '#a78bfa' },
+      { label: '押品重评', color: '#f59e0b' },
+      { label: '还款付息', color: '#ff4d6d' },
+      { label: '十二级分类', color: '#14b8a6' },
+      { label: '新客申报投放', color: '#10b981' }
+    ];
+    document.getElementById('calLegend').innerHTML = legTypes.map(l =>
+      `<span class="cal-legend-item"><span class="cal-legend-dot" style="background:${l.color};"></span>${l.label}</span>`
+    ).join('') + `<span style="margin-left:auto;font-size:11px;color:var(--text-muted);">提示：日历默认跨季度显示筛选条件下的全部月度节点</span>`;
+
+    // Month summary
+    const monthPrefix = curYm + '-';
+    const monthTasks = filtered.filter(t => getTaskCalDate(t).startsWith(monthPrefix));
+    const mDone = monthTasks.filter(t => analyzeTask(t).isDone).length;
+    const mUrgent = monthTasks.filter(t => analyzeTask(t).isUrgent).length;
+    document.getElementById('calMonthTitle').textContent = `${calYear}年${calMonth + 1}月 项目节点日历`;
+    document.getElementById('calMonthSub').textContent =
+      `本月共 ${monthTasks.length} 项（在办 ${monthTasks.length - mDone} · 已办结 ${mDone}${mUrgent > 0 ? ` · 预警窗内 ${mUrgent}` : ''}）｜${calDateMode === 'effective' ? '已按撞周末提前工作日排列' : '按原定到期日排列'}`;
+
+    // Auto-select date inside visible month
+    if (!calSelectedDate || !calSelectedDate.startsWith(monthPrefix)) {
+      const monthDates = Array.from(byDate.keys()).filter(d => d.startsWith(monthPrefix)).sort();
+      if (TODAY_STR.startsWith(monthPrefix) && byDate.has(TODAY_STR)) {
+        calSelectedDate = TODAY_STR;
+      } else {
+        const upcoming = monthDates.find(d => d >= TODAY_STR);
+        calSelectedDate = upcoming || monthDates[0] || (TODAY_STR.startsWith(monthPrefix) ? TODAY_STR : `${curYm}-01`);
+      }
+    }
+
+    // Build Monday-first grid
+    const firstOfMonth = new Date(calYear, calMonth, 1);
+    const startWeekday = (firstOfMonth.getDay() + 6) % 7; // Mon=0..Sun=6
+    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+    const totalCells = Math.ceil((startWeekday + daysInMonth) / 7) * 7;
+
+    let cellsHtml = '';
+    for (let i = 0; i < totalCells; i++) {
+      const dt = new Date(calYear, calMonth, 1 - startWeekday + i);
+      const dStr = formatDate(dt);
+      const isOther = dt.getMonth() !== calMonth;
+      const wd = dt.getDay();
+      const isWk = wd === 0 || wd === 6;
+      const isToday = dStr === TODAY_STR;
+      const isSel = dStr === calSelectedDate;
+      const hol = HOLIDAYS[dStr] || '';
+
+      const dayTasks = (byDate.get(dStr) || []).slice().sort((a, b) => {
+        const ia = analyzeTask(a), ib = analyzeTask(b);
+        if (ia.isDone !== ib.isDone) return ia.isDone ? 1 : -1;
+        if (ia.isUrgent !== ib.isUrgent) return ia.isUrgent ? -1 : 1;
+        return String(a.type).localeCompare(String(b.type));
+      });
+      const hasUrgent = dayTasks.some(t => analyzeTask(t).isUrgent);
+
+      const maxChips = 3;
+      const chipsHtml = dayTasks.slice(0, maxChips).map(t => {
+        const info = analyzeTask(t);
+        const meta = TYPE_META[t.type] || TYPE_META['贷后检查'];
+        const cls = `cal-chip${info.isDone ? ' is-done' : ''}${info.isUrgent ? ' is-urgent' : ''}`;
+        const label = `${t.type === '十二级分类' ? '12分类' : t.type}·${maskCompany(t.company)}`;
+        return `<div class="${cls}" style="border-left-color:${meta.color};" data-edit="${t.id}" title="${escapeHtml(t.owner + '｜' + t.type + '｜' + maskCompany(t.company))}"><span class="cal-chip-text">${escapeHtml(label)}</span></div>`;
+      }).join('') + (dayTasks.length > maxChips ? `<div class="cal-more">+${dayTasks.length - maxChips} 项</div>` : '');
+
+      cellsHtml += `
+        <div class="cal-cell${isOther ? ' is-other' : ''}${isWk ? ' is-weekend' : ''}${isToday ? ' is-today' : ''}${isSel ? ' is-selected' : ''}" data-cal-day="${dStr}">
+          <div class="cal-day-head">
+            <span class="cal-day-num num">${dt.getDate()}${isToday ? '<span class="cal-today-tag">今</span>' : ''}</span>
+            ${hol ? `<span class="cal-hol-tag">${escapeHtml(hol)}</span>` : ''}
+            ${dayTasks.length > 0 ? `<span class="cal-cnt-badge num${hasUrgent ? ' has-urgent' : ''}">${dayTasks.length}</span>` : ''}
+          </div>
+          <div class="cal-events">${chipsHtml}</div>
+        </div>
+      `;
+    }
+    gridEl.innerHTML = cellsHtml;
+
+    // Selected day detail panel
+    const selTasks = (byDate.get(calSelectedDate) || []).slice().sort((a, b) => {
+      const ia = analyzeTask(a), ib = analyzeTask(b);
+      if (ia.isDone !== ib.isDone) return ia.isDone ? 1 : -1;
+      if (ia.isUrgent !== ib.isUrgent) return ia.isUrgent ? -1 : 1;
+      return String(a.owner).localeCompare(String(b.owner));
+    });
+    const selActive = selTasks.filter(t => !analyzeTask(t).isDone).length;
+    document.getElementById('calDetailTitle').textContent =
+      `${calSelectedDate}（${getWeekdayCN(calSelectedDate)}）`;
+    document.getElementById('calDetailSub').textContent = selTasks.length
+      ? `共 ${selTasks.length} 项（在办 ${selActive} · 已办结 ${selTasks.length - selActive}）`
+      : '当日暂无到期任务节点';
+
+    const detailBox = document.getElementById('calDetailList');
+    if (!selTasks.length) {
+      detailBox.innerHTML = `<div class="empty-state" style="padding:26px 10px;">当日无到期事项<br><span style="font-size:11.5px;">可点击右上角「+ 此日新增」安排节点</span></div>`;
+      return;
+    }
+
+    detailBox.innerHTML = selTasks.map(t => {
+      const info = analyzeTask(t);
+      const tMeta = TYPE_META[t.type] || TYPE_META['贷后检查'];
+      const badgeCls = info.isDone ? 'tag-ok' : (info.isOverdue || info.isDelayRisk ? 'tag-warn' : (info.isUrgent ? 'tag-gold' : 'tag-muted'));
+      return `
+        <div class="cal-detail-card">
+          <div class="cal-detail-top" data-edit="${t.id}">
+            <div>
+              <div class="cal-detail-title">${escapeHtml(maskCompany(t.company))}</div>
+              <div style="font-size:11px;color:var(--text-secondary);margin-top:2px;">${escapeHtml(t.owner)} · ${escapeHtml(t.type)}${info.nonWork.isNonWorkday && !info.isDone ? ` · 提前至${info.effectiveDue.slice(5)}` : ''}</div>
+            </div>
+            <span class="badge ${badgeCls}" style="flex-shrink:0;">${info.levelText.replace(/^[^\s]+\s*/, '')}</span>
+          </div>
+          <div style="font-size:11.5px;color:var(--text-secondary);margin-bottom:5px;cursor:pointer;" data-edit="${t.id}">${escapeHtml(t.project)}</div>
+          <div class="prog-wrap" style="margin-bottom:6px;">
+            <div class="prog-track"><div class="prog-fill" style="width:${t.progress}%;background:${info.isDone ? 'var(--success)' : tMeta.color};"></div></div>
+            <span class="prog-num num">${t.progress}%</span>
+          </div>
+          <div class="mini-actions">
+            ${!info.isDone ? `<button class="btn btn-xs" data-step="${t.id}">+25%</button>` : ''}
+            ${!info.isDone ? `<button class="btn btn-xs btn-success" data-done="${t.id}">办结</button>` : ''}
+            <button class="btn btn-xs btn-gold" data-recur="${t.id}">排下期</button>
+            <button class="btn btn-xs" data-edit="${t.id}">SOP</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
   function renderAll() {
     const curQ = getQuarterRange(TODAY_STR, 0);
     const nextQ = getQuarterRange(TODAY_STR, 1);
@@ -2901,12 +3253,13 @@
     renderCustomerPanorama();
     renderPeopleBoard(filtered);
     renderWorkloadModule();
+    renderCalendarView();
   }
 
   function switchView(viewName) {
     currentView = viewName;
     document.querySelectorAll('.tab-btn, .m-nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === viewName));
-    ['overview','workload','customers','gantt','people','table'].forEach(v => document.getElementById('view-' + v).classList.toggle('hidden', v !== viewName));
+    ['overview','workload','calendar','customers','gantt','people','table'].forEach(v => document.getElementById('view-' + v).classList.toggle('hidden', v !== viewName));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -3433,6 +3786,59 @@
         renderWorkloadModule();
       });
     }
+
+    const calPrevBtn = document.getElementById('btnCalPrev');
+    if (calPrevBtn) {
+      calPrevBtn.addEventListener('click', () => {
+        const dt = new Date(calYear, calMonth - 1, 1);
+        calYear = dt.getFullYear(); calMonth = dt.getMonth(); calSelectedDate = '';
+        renderCalendarView();
+      });
+    }
+    const calNextBtn = document.getElementById('btnCalNext');
+    if (calNextBtn) {
+      calNextBtn.addEventListener('click', () => {
+        const dt = new Date(calYear, calMonth + 1, 1);
+        calYear = dt.getFullYear(); calMonth = dt.getMonth(); calSelectedDate = '';
+        renderCalendarView();
+      });
+    }
+    const calTodayBtn = document.getElementById('btnCalToday');
+    if (calTodayBtn) {
+      calTodayBtn.addEventListener('click', () => {
+        const dt = parseDate(TODAY_STR);
+        calYear = dt.getFullYear(); calMonth = dt.getMonth(); calSelectedDate = TODAY_STR;
+        renderCalendarView();
+      });
+    }
+    const calActiveBtn = document.getElementById('btnCalActiveOnly');
+    if (calActiveBtn) {
+      calActiveBtn.addEventListener('click', () => {
+        calActiveOnly = !calActiveOnly;
+        calActiveBtn.textContent = calActiveOnly ? '显示：仅看在办' : '显示：含已办结';
+        calActiveBtn.classList.toggle('btn-primary', calActiveOnly);
+        renderCalendarView();
+      });
+    }
+    const calModeBtn = document.getElementById('btnCalDateMode');
+    if (calModeBtn) {
+      calModeBtn.addEventListener('click', () => {
+        calDateMode = calDateMode === 'due' ? 'effective' : 'due';
+        calModeBtn.textContent = calDateMode === 'effective' ? '日期：按提前工作日' : '日期：按原到期日';
+        calModeBtn.classList.toggle('btn-gold', calDateMode === 'effective');
+        renderCalendarView();
+      });
+    }
+    const calAddBtn = document.getElementById('btnCalAddOnDate');
+    if (calAddBtn) {
+      calAddBtn.addEventListener('click', () => {
+        const dStr = calSelectedDate || TODAY_STR;
+        openTaskModal(null, null, null);
+        document.getElementById('fDue').value = dStr;
+        document.getElementById('fExpected').value = getWeekendHolidayInfo(dStr).suggestDate;
+        updateWeekendHint();
+      });
+    }
     document.querySelectorAll('.mini-gantt-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         overviewGanttDays = Number(btn.dataset.mdays);
@@ -3702,6 +4108,21 @@
       if (editEl) { openTaskModal(editEl.dataset.edit); return; }
       const wlAddNewEl = e.target.closest('[data-wl-add-new]');
       if (wlAddNewEl) { e.stopPropagation(); openNewProjectModal(wlAddNewEl.dataset.wlAddNew); return; }
+      const calMonthEl = e.target.closest('[data-cal-month]');
+      if (calMonthEl) {
+        const [y, m] = calMonthEl.dataset.calMonth.split('-').map(Number);
+        calYear = y; calMonth = m - 1; calSelectedDate = '';
+        renderCalendarView();
+        return;
+      }
+      const calDayEl = e.target.closest('[data-cal-day]');
+      if (calDayEl && !e.target.closest('[data-edit]')) {
+        calSelectedDate = calDayEl.dataset.calDay;
+        const [y, m] = calSelectedDate.split('-').map(Number);
+        if (y !== calYear || (m - 1) !== calMonth) { calYear = y; calMonth = m - 1; }
+        renderCalendarView();
+        return;
+      }
       const wlMgrEl = e.target.closest('[data-wl-mgr]');
       if (wlMgrEl) {
         const picked = wlMgrEl.dataset.wlMgr;
